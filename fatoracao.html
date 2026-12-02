@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=2.0">
+<title>Fatoração de polinômios — Animações</title>
+<style>
+  :root{
+    --azul:#1f6feb; --vermelho:#e63946; --laranja:#f2994a; --verde:#2a9d8f; --roxo:#8e5bd9;
+    --cinza:#333333; --fundo:#f7f9fc;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0; font-family:'Segoe UI', Arial, sans-serif; background:var(--fundo); color:var(--cinza); line-height:1.5;}
+  header{background:var(--azul); color:white; padding:20px 16px; text-align:center; position:sticky; top:0; z-index:50; box-shadow:0 2px 8px rgba(0,0,0,.15);}
+  header h1{margin:0; font-size:1.4rem;}
+  header p{margin:6px 0 0; font-size:1.05rem; opacity:.95;}
+  nav{display:flex; gap:8px; padding:12px 10px; background:white; position:sticky; top:82px; z-index:40; border-bottom:2px solid #e4e9f2; overflow-x:auto; -webkit-overflow-scrolling:touch;}
+  nav a{flex:0 0 auto; text-decoration:none; background:#e8f0ff; color:var(--azul); font-weight:bold; padding:10px 14px; border-radius:999px; font-size:.95rem; white-space:nowrap;}
+  main{max-width:760px; margin:0 auto; padding:20px 16px 60px;}
+  section.concept{background:white; border-radius:20px; padding:22px; margin-bottom:30px; box-shadow:0 2px 10px rgba(0,0,0,.06); scroll-margin-top:150px;}
+  section.concept h2{color:var(--azul); font-size:1.5rem; border-bottom:3px solid #e8f0ff; padding-bottom:10px; margin-top:0; text-align:center;}
+  h3.sub{color:var(--laranja); text-align:center; font-size:1.3rem; margin:26px 0 8px;}
+
+  .lembra{background:#fff8e1; border:3px solid #ffd966; border-radius:16px; padding:14px 16px; margin:14px 0;}
+  .lembra h4{margin:0 0 8px; text-align:center; font-size:1.2rem; color:#b07d00;}
+  .lembra p{margin:8px 0; font-size:1.2rem; font-weight:600; text-align:center;}
+  .receita{max-width:460px; margin:10px auto; padding:0; list-style:none;}
+  .receita li{background:#f3f7ff; border-radius:12px; padding:10px 14px; margin:8px 0; font-size:1.15rem; font-weight:600;}
+  .receita b{color:var(--azul);}
+
+  .caption{font-size:1.3rem; font-weight:600; text-align:center; background:#e8f0ff; border-left:8px solid var(--azul); border-radius:10px; padding:16px; margin:16px 0; min-height:1.4em;}
+  .btnrow{display:flex; flex-wrap:wrap; gap:12px; justify-content:center; margin:16px 0;}
+  button{font-family:inherit; font-size:1.1rem; font-weight:bold; border:none; border-radius:14px; padding:15px 20px; min-height:58px; min-width:100px; cursor:pointer; color:white; background:var(--azul); transition:transform .1s ease;}
+  button:active{transform:scale(0.95);}
+  button.laranja{background:var(--laranja);}
+  button.secundario{background:#dfe6f5; color:var(--azul);}
+  button.grande{font-size:1.6rem; min-width:90px; min-height:72px; padding:12px 22px;}
+  button.grande.longa{font-size:1.2rem;}
+  .libras-note{font-size:1.05rem; color:#555; background:#fff7e6; border:2px dashed var(--laranja); border-radius:12px; padding:14px 16px; margin-top:16px;}
+  .libras-note b{color:var(--laranja);}
+  .feedback{font-size:1.25rem; font-weight:bold; text-align:center; padding:14px; border-radius:12px; margin:14px 0; min-height:1.4em;}
+  .feedback.ok{background:#e6f7f1; color:var(--verde);}
+  .feedback.nao{background:#fff2e8; color:var(--laranja);}
+
+  /* cores das peças (as mesmas das aulas de polinômios) */
+  .pa{color:var(--azul);} .pv{color:var(--roxo);} .pe{color:var(--laranja);} .ps{color:var(--verde);}
+  .poli-cor{font-size:clamp(1.5rem, 6.4vw, 2.1rem); font-weight:800; text-align:center; margin:10px 0; line-height:1.5;}
+  .poli-cor sup{font-size:.6em;}
+  .expr{font-size:clamp(1.3rem, 5.8vw, 1.8rem); font-weight:800; text-align:center; margin:10px 0; line-height:1.5;}
+  /* os dois números da fatoração: amarelo e rosa */
+  .cp, .cq{display:inline-block; border-radius:10px; padding:0 8px; font-weight:800;}
+  .cp{background:#ffe08a; color:#7a5200;} .cq{background:#ffc9dc; color:#a1124f;}
+  .par{display:inline-block; white-space:nowrap;}
+
+  /* demos */
+  .igual{display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:6px 12px;}
+  .linha-par{display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:6px 14px; background:#f3f7ff; border-radius:14px; padding:10px 12px; margin:8px auto; max-width:460px; font-size:1.2rem; font-weight:700;}
+  .linha-par.certo{background:#e6f7f1; box-shadow:0 0 0 3px var(--verde);}
+  .linha-par .marca{font-size:1.4rem;}
+  .animar{animation:chega .4s both;}
+  @keyframes chega{from{opacity:0; transform:translateY(-10px);} to{opacity:1; transform:none;}}
+  @media (prefers-reduced-motion: reduce){ .animar{animation:none;} }
+  .janela{display:grid; gap:8px; max-width:340px; margin:14px auto; align-items:center;}
+  .rot{height:48px; border-radius:12px; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:1.35rem; background:#f3f7ff; border:3px solid #c9d6f5; color:var(--azul);}
+  .rot.cantinho{background:transparent; border:none; color:#9aa8c7;}
+  .cel-j{height:60px; border-radius:14px; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:1.5rem; background:#fff3b0; border:3px solid #ffc400; color:#8a5200;}
+  .cel-j.vazia{background:#eef2fa; border-color:#d3dcee; color:#9aa8c7;}
+
+  /* jogo de ligar */
+  .lig-grid{display:grid; grid-template-columns:1fr 1fr; gap:10px 14px; max-width:520px; margin:12px auto;}
+  .lig-grid button{background:#eef2fa; color:var(--cinza); font-size:clamp(1.05rem, 4.6vw, 1.35rem); min-height:64px; padding:10px 8px; white-space:nowrap;}
+  .lig-grid button.sel{box-shadow:0 0 0 4px #ffd700; background:#fff7c2;}
+  .lig-grid button.feito{background:#e6f7f1; color:var(--verde); box-shadow:0 0 0 3px var(--verde); cursor:default;}
+
+  .dots{display:flex; gap:6px; justify-content:center; margin:12px 0; flex-wrap:wrap;}
+  .dot{width:14px; height:14px; border-radius:50%; background:#dfe6f5;}
+  .dot.certo{background:var(--verde);}
+  .hidden{display:none !important;}
+  footer{text-align:center; font-size:.9rem; color:#888; padding:30px 16px 60px;}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Fatoração de polinômios</h1>
+  <p>🤟 Do polinômio para os dois parênteses</p>
+</header>
+
+<nav>
+  <a href="#c1">① A janela</a>
+  <a href="#c2">② Ao contrário</a>
+  <a href="#c3">③ O truque</a>
+  <a href="#c4">④ Fatorar</a>
+  <a href="#c5">⑤ Ligar</a>
+  <a href="#c6">⑥ Conferir</a>
+  <a href="#c7">⑦ Raízes</a>
+  <a href="#c8">⑧ Com menos</a>
+  <a href="#c9">⑨ Desafio</a>
+</nav>
+
+<main>
+
+  <!-- ================= 1: A JANELA ================= -->
+  <section class="concept" id="c1">
+    <h2>① Lembra da janela?</h2>
+    <div class="lembra"><h4>🧠 Lembra?</h4><p>Multiplicar dois parênteses: use a janela e junte os gêmeos.</p></div>
+    <div id="box1"></div>
+    <p class="caption" id="cap1"></p>
+    <div class="btnrow">
+      <button class="laranja" onclick="demoJanela.proximo()">▶ Próximo passo</button>
+      <button class="secundario" onclick="demoJanela.outro()">🔀 Outro exemplo</button>
+    </div>
+    <h3 class="sub">🎯 Agora você!</h3>
+    <div id="quiz1"></div>
+    <p class="libras-note"><b>Como assistir em Libras:</b> toque no ícone azul de Libras e depois na frase que quer ver.</p>
+  </section>
+
+  <!-- ================= 2: AO CONTRÁRIO ================= -->
+  <section class="concept" id="c2">
+    <h2>② Fatorar é fazer ao contrário</h2>
+    <div class="lembra"><h4>🧠 Lembra?</h4><p>Multiplicar: dois parênteses → um polinômio.<br><b>Fatorar</b>: um polinômio → dois parênteses.</p></div>
+    <div id="box2"></div>
+    <p class="caption" id="cap2"></p>
+    <div class="btnrow">
+      <button class="laranja" onclick="demoAoContrario.proximo()">▶ Próximo passo</button>
+      <button class="secundario" onclick="demoAoContrario.outro()">🔀 Outro exemplo</button>
+    </div>
+    <h3 class="sub">🎯 Agora você!</h3>
+    <div id="quiz2"></div>
+    <p class="libras-note"><b>Como assistir em Libras:</b> toque no ícone azul de Libras e depois na frase que quer ver.</p>
+  </section>
+
+  <!-- ================= 3: O TRUQUE ================= -->
+  <section class="concept" id="c3">
+    <h2>③ O truque dos dois números</h2>
+    <div class="lembra">
+      <h4>🧠 O truque</h4>
+      <ul class="receita">
+        <li>Procure <b>dois números</b> (<span class="cp">amarelo</span> e <span class="cq">rosa</span>).</li>
+        <li>Eles <b>SOMAM</b> o número do meio.</li>
+        <li>Eles <b>VEZES</b> dão o número sozinho.</li>
+      </ul>
+    </div>
+    <div id="box3"></div>
+    <p class="caption" id="cap3"></p>
+    <div class="btnrow">
+      <button class="laranja" onclick="demoTruque.proximo()">▶ Testar o próximo par</button>
+      <button class="secundario" onclick="demoTruque.outro()">🔀 Outro exemplo</button>
+    </div>
+    <h3 class="sub">🎯 Agora você!</h3>
+    <div id="quiz3"></div>
+    <p class="libras-note"><b>Como assistir em Libras:</b> toque no ícone azul de Libras e depois na frase que quer ver.</p>
+  </section>
+
+  <!-- ================= 4: FATORAR ================= -->
+  <section class="concept" id="c4">
+    <h2>④ Agora vamos fatorar!</h2>
+    <div class="lembra">
+      <h4>🧠 Os 2 passos</h4>
+      <ul class="receita">
+        <li><b>1.</b> Ache os dois números (soma e vezes).</li>
+        <li><b>2.</b> Escreva os dois parênteses: <span class="par">(x + <span class="cp">1º</span>)(x + <span class="cq">2º</span>)</span></li>
+      </ul>
+    </div>
+    <div id="quiz4"></div>
+    <p class="libras-note"><b>Como assistir em Libras:</b> toque no ícone azul de Libras e depois na frase que quer ver.</p>
+  </section>
+
+  <!-- ================= 5: LIGAR ================= -->
+  <section class="concept" id="c5">
+    <h2>⑤ Ligue o polinômio à fatoração</h2>
+    <div class="lembra"><h4>🧠 Lembra?</h4><p>Cada polinômio tem a sua fatoração. Toque em um da esquerda e depois no par da direita.</p></div>
+    <div id="quiz5"></div>
+    <p class="libras-note"><b>Como assistir em Libras:</b> toque no ícone azul de Libras e depois na frase que quer ver.</p>
+  </section>
+
+  <!-- ================= 6: CONFERIR ================= -->
+  <section class="concept" id="c6">
+    <h2>⑥ Conferindo com a janela</h2>
+    <div class="lembra">
+      <h4>🧠 Lembra?</h4>
+      <p>Para ter certeza, multiplique os parênteses. Se voltar ao polinômio, está <b>CERTO</b>!</p>
+      <div class="expr">(x + 2)(x + 3) = x² + 5x + 6 ✔</div>
+    </div>
+    <div id="quiz6"></div>
+    <p class="libras-note"><b>Como assistir em Libras:</b> toque no ícone azul de Libras e depois na frase que quer ver.</p>
+  </section>
+
+  <!-- ================= 7: RAÍZES ================= -->
+  <section class="concept" id="c7">
+    <h2>⑦ A fatoração e as raízes</h2>
+    <div class="lembra">
+      <h4>🧠 Lembra da raiz?</h4>
+      <p>A raiz é o número que dá <b>ZERO</b>.</p>
+      <ul class="receita">
+        <li>Em <b>(x − 2)</b>, a raiz é <b>2</b>, porque 2 − 2 = 0.</li>
+        <li>Em <b>(x + 3)</b>, a raiz é <b>−3</b>, porque −3 + 3 = 0.</li>
+        <li>Em <b>(x − 2)(x − 3)</b>, as raízes são <b>2 e 3</b>.</li>
+      </ul>
+    </div>
+    <div id="quiz7"></div>
+    <p class="libras-note"><b>Como assistir em Libras:</b> toque no ícone azul de Libras e depois na frase que quer ver.</p>
+  </section>
+
+  <!-- ================= 8: COM MENOS ================= -->
+  <section class="concept" id="c8">
+    <h2>⑧ Quando tem sinal de menos</h2>
+    <div class="lembra">
+      <h4>🧠 O truque do menos</h4>
+      <div class="expr">x² <span style="color:var(--vermelho)">−</span> 5x + 6</div>
+      <ul class="receita">
+        <li>O do meio é <b>MENOS</b> e o sozinho é <b>MAIS</b>?</li>
+        <li>Então os dois parênteses levam <b>MENOS</b>:</li>
+        <li><b>x² − 5x + 6 = (x − 2)(x − 3)</b></li>
+      </ul>
+      <p>Ache os números como antes (2 + 3 = 5 e 2 × 3 = 6) e coloque o menos.</p>
+    </div>
+    <div id="quiz8"></div>
+    <p class="libras-note"><b>Como assistir em Libras:</b> toque no ícone azul de Libras e depois na frase que quer ver.</p>
+  </section>
+
+  <!-- ================= 9: DESAFIO ================= -->
+  <section class="concept" id="c9">
+    <h2>⑨ Desafio final</h2>
+    <p class="caption">Um pouquinho de tudo! Você consegue! 💪</p>
+    <div id="quiz9"></div>
+    <p class="libras-note"><b>Como assistir em Libras:</b> toque no ícone azul de Libras e depois na frase que quer ver.</p>
+  </section>
+
+</main>
+
+<footer>
+  Material de apoio — Matemática, 3ª série do Ensino Médio.<br>
+  Página pronta para ser hospedada e acessada por QR Code.
+</footer>
+
+<script>
+  const $ = id => document.getElementById(id);
+  function embaralhar(a){ a = a.slice(); for(let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+  /* ---------- álgebra (lista: posição = expoente) ---------- */
+  const SUP = {2:'²', 3:'³'};
+  const MENOS = '−';
+  const absN = Math.abs;
+  const termoStr = (c, e) => { const m = absN(c); return e === 0 ? String(m) : (m === 1 ? '' : String(m)) + 'x' + (e === 1 ? '' : SUP[e]); };
+  function polyStr(cs){
+    let s = '';
+    for(let e = cs.length - 1; e >= 0; e--){
+      const c = cs[e]; if(c === 0) continue;
+      s += s === '' ? (c < 0 ? MENOS : '') : (c < 0 ? ' ' + MENOS + ' ' : ' + ');
+      s += termoStr(c, e);
+    }
+    return s || '0';
+  }
+  const trim = a => { a = a.slice(); while(a.length > 1 && a[a.length - 1] === 0) a.pop(); return a; };
+  const multP = (a, b) => { const r = Array(a.length + b.length - 1).fill(0); a.forEach((x, i) => b.forEach((y, j) => { r[i + j] += x * y; })); return trim(r); };
+  const sg = n => n < 0 ? MENOS + ' ' + absN(n) : '+ ' + n;
+  const parenStr = p => '(x ' + sg(p) + ')';
+  const facStr = (p, q) => parenStr(p) + parenStr(q);                 // "(x + 2)(x + 3)"
+  const polyDe = (p, q) => [p * q, p + q, 1];                          // x² + (p+q)x + pq
+  const polyDeStr = (p, q) => polyStr(polyDe(p, q));
+  const pares = (p, q) => absN(p) + ' e ' + absN(q);                   // "2 e 3"
+  function sinalCor(c){ return c < 0 ? ' ' + MENOS + ' ' : ' + '; }
+  function polyCor(p, q){                                              // x² + 5x + 6 com as cores das aulas
+    const [c0, c1] = polyDe(p, q);
+    return '<span class="pv">x</span><sup class="pe">2</sup>' + sinalCor(c1) + '<span class="pa">' + absN(c1) + '</span><span class="pv">x</span>' + sinalCor(c0) + '<span class="ps">' + absN(c0) + '</span>';
+  }
+  function facCor(p, q, interrogacao){                                 // (x + 2)(x + 3) com os números em amarelo e rosa
+    const chip = (n, k) => '<span class="' + k + '">' + (interrogacao ? '?' : absN(n)) + '</span>';
+    const un = (n, k) => '<span class="par">(<span class="pv">x</span>' + sinalCor(n) + chip(n, k) + ')</span>';
+    return un(p, 'cp') + un(q, 'cq');
+  }
+  const divisores = P => { const r = []; for(let a = 1; a * a <= P; a++) if(P % a === 0) r.push([a, P / a]); return r; };
+
+  /* ================= demos ================= */
+  function criarDemo(boxId, capId, exemplos, passos){
+    let k = 0, m = 0;
+    const box = $(boxId), cap = $(capId);
+    function render(){ const r = passos(exemplos[k], m); box.innerHTML = r.html; cap.textContent = r.cap; box.firstElementChild && box.firstElementChild.classList.add('animar'); return r.max; }
+    return {
+      proximo(){ const ult = passos(exemplos[k], 99).max; if(m < ult) m++; render(); },
+      outro(){ k = (k + 1) % exemplos.length; m = 0; render(); },
+      iniciar(){ render(); }
+    };
+  }
+
+  /* ① a janela (x + a)(x + b) */
+  const demoJanela = criarDemo('box1', 'cap1', [[2, 3], [1, 4], [3, 2]], ([a, b], m) => {
+    const cel = (txt, vis, cls) => '<div class="cel-j' + (vis ? '' : ' vazia') + '">' + (vis ? txt : '?') + '</div>';
+    const s = a + b;
+    let h = '<div class="expr">(x + ' + a + ')(x + ' + b + ')</div>';
+    h += '<div class="janela" style="grid-template-columns:repeat(3,1fr)">' +
+         '<div class="rot cantinho">×</div><div class="rot">x</div><div class="rot">' + b + '</div>' +
+         '<div class="rot">x</div>' + cel('x²', m >= 1) + cel(b + 'x', m >= 2) +
+         '<div class="rot">' + a + '</div>' + cel(a + 'x', m >= 3) + cel(String(a * b), m >= 4) + '</div>';
+    if(m >= 5) h += '<div class="expr">' + b + 'x + ' + a + 'x = <span class="pa">' + s + '</span>x</div>';
+    if(m >= 6) h += '<div class="poli-cor">= ' + polyCor(a, b) + '</div>';
+    const caps = ['Vamos multiplicar os dois parênteses com a janela.', 'x × x = x²', 'x × ' + b + ' = ' + b + 'x', a + ' × x = ' + a + 'x', a + ' × ' + b + ' = ' + a * b,
+                  'Os vagões do x são GÊMEOS: junte! ' + b + 'x + ' + a + 'x = ' + s + 'x', 'Pronto! O resultado é ' + polyDeStr(a, b) + '.'];
+    return {html:h, cap:caps[Math.min(m, 6)], max:6};
+  });
+
+  /* ② fatorar = ao contrário */
+  const demoAoContrario = criarDemo('box2', 'cap2', [[2, 3], [1, 2], [3, 4], [2, 4]], ([a, b], m) => {
+    let h = '<div class="poli-cor">' + polyCor(a, b) + '</div>';
+    if(m >= 1) h += '<div class="expr">=</div><div class="poli-cor">' + facCor(a, b, m < 2) + '</div>';
+    if(m >= 3) h += '<div class="expr" style="font-size:1.2rem">Multiplicando: ' + facStr(a, b) + ' = ' + polyDeStr(a, b) + ' ✔</div>';
+    const caps = ['Este é um polinômio de grau 2.', 'Fatorar é escrever com DOIS parênteses multiplicados.', 'Ache os dois números: o amarelo e o rosa. Aqui são ' + a + ' e ' + b + '!',
+                  'Se multiplicar os parênteses, volta ao polinômio. A fatoração está certa!'];
+    return {html:h, cap:caps[Math.min(m, 3)], max:3};
+  });
+
+  /* ③ o truque: testar pares que multiplicam o número sozinho */
+  const demoTruque = criarDemo('box3', 'cap3', [[2, 3], [3, 4], [2, 4], [3, 5]], ([a, b], m) => {
+    const S = a + b, P = a * b, lista = divisores(P);
+    let h = '<div class="poli-cor">' + polyCor(a, b) + '</div>' +
+            '<div class="expr" style="font-size:1.2rem">Meio: <span class="pa">' + S + '</span> (soma) &nbsp; Sozinho: <span class="ps">' + P + '</span> (vezes)</div>';
+    let achou = null;
+    for(let i = 0; i < Math.min(m, lista.length); i++){
+      const [x, y] = lista[i], ok = x + y === S;
+      if(ok) achou = [x, y];
+      h += '<div class="linha-par' + (ok ? ' certo' : '') + '"><span><span class="cp">' + x + '</span> e <span class="cq">' + y + '</span></span>' +
+           '<span>' + x + ' × ' + y + ' = ' + P + ' ✔</span><span>' + x + ' + ' + y + ' = ' + (x + y) + ' <span class="marca">' + (ok ? '✔' : '✖') + '</span></span></div>';
+    }
+    if(achou) h += '<div class="poli-cor">= ' + facCor(achou[0], achou[1]) + '</div>';
+    let cap;
+    if(m === 0) cap = 'Quais números multiplicam ' + P + '? Vamos testar um por um!';
+    else if(achou) cap = 'Achamos! ' + achou[0] + ' e ' + achou[1] + ': vezes dá ' + P + ' e soma dá ' + S + '.';
+    else cap = 'Multiplica ' + P + ', mas a soma não é ' + S + '. Próximo!';
+    return {html:h, cap, max:lista.findIndex(([x, y]) => x + y === S) + 1};
+  });
+
+  /* ================= motor dos jogos ================= */
+  const QUIZZES = {};
+  function criarQuiz(raizId, itens, msgFim){
+    const raiz = $(raizId);
+    raiz.innerHTML =
+      '<div class="dots"></div>' +
+      '<p class="feedback nao pedido"></p>' +
+      '<div class="quiz-area"></div>' +
+      '<div class="btnrow opcoes hidden"></div>' +
+      '<p class="feedback fb hidden"></p>' +
+      '<div class="btnrow"><button type="button" class="laranja prox hidden"></button>' +
+      '<button type="button" class="secundario rein hidden">🔁 Jogar de novo</button></div>';
+    const q = s => raiz.querySelector(s);
+    const el = {dots:q('.dots'), pedido:q('.pedido'), area:q('.quiz-area'), op:q('.opcoes'), fb:q('.fb'), prox:q('.prox'), rein:q('.rein')};
+    let i = 0, trav = false, passo = 0;
+    const feitos = [];
+
+    function desenharDots(){
+      el.dots.innerHTML = '';
+      itens.forEach((_, k) => { const d = document.createElement('div'); d.className = 'dot' + (feitos[k] ? ' certo' : ''); el.dots.appendChild(d); });
+    }
+    function msg(txt, tipo){ el.fb.textContent = txt; el.fb.className = 'feedback fb ' + tipo; }
+    function limparFb(){ el.fb.className = 'feedback fb hidden'; }
+
+    function mostrarOpcoes(p){
+      el.op.innerHTML = '';
+      embaralhar(p.opcoes).forEach(v => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'grande secundario' + (String(v).length > 9 ? ' longa' : ''); b.textContent = v;
+        b.onclick = () => {
+          if(trav) return;
+          if(String(v) === String(p.certa)){
+            passo++;
+            const it = itens[i];
+            if(passo < it.passos.length){ msg('🎉 Isso mesmo!', 'ok'); pedir(); }
+            else concluir(it.ok);
+          } else msg('😊 Quase! ' + p.dica, 'nao');
+        };
+        el.op.appendChild(b);
+      });
+      el.op.classList.remove('hidden');
+    }
+    function pedir(){ const p = itens[i].passos[passo]; el.pedido.textContent = p.texto; mostrarOpcoes(p); }
+
+    /* ligar: toque em um da esquerda e depois no par da direita */
+    function montarLig(it){
+      el.pedido.textContent = it.texto;
+      const grade = document.createElement('div'); grade.className = 'lig-grid';
+      const esq = it.pares.map((p, k) => ({txt:p[0], k})), dir = embaralhar(it.pares.map((p, k) => ({txt:p[1], k})));
+      const bE = [], bD = [];
+      let sel = null, certos = 0;
+      esq.forEach((e, r) => {
+        const b = document.createElement('button'); b.type = 'button'; b.textContent = e.txt; bE.push(b);
+        b.onclick = () => { if(trav || b.classList.contains('feito')) return; bE.forEach(x => x.classList.remove('sel')); sel = e; b.classList.add('sel'); };
+        grade.appendChild(b);
+        const d = dir[r], bd = document.createElement('button'); bd.type = 'button'; bd.textContent = d.txt; bD.push(bd);
+        bd.onclick = () => {
+          if(trav || bd.classList.contains('feito')) return;
+          if(!sel){ msg('👆 Toque primeiro em um da ESQUERDA.', 'nao'); return; }
+          if(sel.k === d.k){
+            bE[sel.k].classList.remove('sel'); bE[sel.k].classList.add('feito'); bd.classList.add('feito'); sel = null; certos++;
+            if(certos === it.pares.length) concluir(it.ok); else msg('🎉 Isso mesmo!', 'ok');
+          } else { bE.forEach(x => x.classList.remove('sel')); sel = null; msg('😊 Quase! ' + it.dica, 'nao'); }
+        };
+        grade.appendChild(bd);
+      });
+      el.area.appendChild(grade);
+    }
+
+    function concluir(txt){
+      trav = true; feitos[i] = true; desenharDots();
+      msg('🎉 ' + txt, 'ok');
+      el.op.classList.add('hidden');
+      el.prox.textContent = (i === itens.length - 1) ? 'Ver resultado 🏁' : 'Próxima ▶';
+      el.prox.classList.remove('hidden');
+    }
+    function mostrar(){
+      const it = itens[i];
+      trav = false; passo = 0;
+      limparFb();
+      el.prox.classList.add('hidden'); el.rein.classList.add('hidden');
+      el.pedido.classList.remove('hidden'); el.area.classList.remove('hidden');
+      el.area.innerHTML = ''; el.op.innerHTML = ''; el.op.classList.add('hidden');
+      desenharDots();
+      if(it.html){ const d = document.createElement('div'); d.className = it.classe || 'expr'; d.innerHTML = it.html; el.area.appendChild(d); }
+      if(it.pares) montarLig(it); else pedir();
+    }
+    el.prox.onclick = () => { i++; if(i >= itens.length) fim(); else mostrar(); };
+    function fim(){
+      el.pedido.classList.add('hidden'); el.area.classList.add('hidden'); el.op.classList.add('hidden'); el.prox.classList.add('hidden');
+      msg('🎉 ' + msgFim, 'ok');
+      el.rein.classList.remove('hidden');
+    }
+    el.rein.onclick = () => { i = 0; feitos.length = 0; mostrar(); };
+    QUIZZES[raizId] = {itens};
+    mostrar();
+  }
+
+  /* ---------- fábricas de perguntas ---------- */
+  const um = (texto, opcoes, certa, ok, dica, extra) => Object.assign({passos:[{texto, opcoes, certa, dica}], ok}, extra || {});
+  const unico = lista => lista.filter((s, ix) => lista.indexOf(s) === ix);
+
+  // pares de números "parecidos": mesmo produto, mesma soma, ou um número trocado
+  function paresErrados(p, q){
+    const S = p + q, P = p * q, ab = absN;
+    const mesmoProduto = divisores(ab(P)).map(([x, y]) => [Math.sign(p) * x, Math.sign(q) * y]).filter(([x, y]) => x + y !== S);
+    const mesmaSoma = [[p - 1, q + 1], [p + 1, q - 1], [p - 2, q + 2]].filter(([x, y]) => x * y !== P && x !== 0 && y !== 0 && Math.sign(x) === Math.sign(p) && Math.sign(y) === Math.sign(q));
+    const outros = [[p, q + 1], [p + 1, q], [p + 1, q + 1]].filter(([x, y]) => !(x * y === P));
+    return unico([...mesmoProduto.slice(0, 1), ...mesmaSoma.slice(0, 1), ...mesmoProduto.slice(1), ...mesmaSoma.slice(1), ...outros].map(([x, y]) => JSON.stringify([x, y])))
+      .map(s => JSON.parse(s)).filter(([x, y]) => !(x === p && y === q) && !(x === q && y === p));
+  }
+  /* "Quais dois números somam S e vezes P?" (sem sinal) */
+  function passoPar(p, q){
+    const S = absN(p + q), P = absN(p * q), a = absN(p), b = absN(q);
+    const err = paresErrados(a, b).slice(0, 2);
+    return {texto:'Quais dois números SOMAM ' + S + ' e dão ' + P + ' VEZES?', opcoes:[pares(a, b), ...err.map(([x, y]) => pares(x, y))], certa:pares(a, b),
+            dica:'Teste: os dois devem somar ' + S + ' E multiplicar ' + P + '.'};
+  }
+  /* "Qual é a fatoração?" — as erradas só acertam uma das duas contas, ou erram o sinal */
+  function opcoesFat(p, q){
+    const certa = facStr(p, q), err = paresErrados(p, q).slice(0, 2).map(([x, y]) => facStr(x, y));
+    if(p < 0 && q < 0) err[1] = facStr(-p, -q);               // erro de sinal: (x + 2)(x + 3)
+    return {certa, opcoes:unico([certa, ...err]), meta:{p, q, opts:unico([certa, ...err])}};
+  }
+  function passoFat(p, q, texto){
+    const o = opcoesFat(p, q);
+    return {texto:texto || 'Escolha a fatoração.', opcoes:o.opcoes, certa:o.certa, dica:'Multiplique os números e some: tem que bater com o polinômio.', meta:o.meta};
+  }
+  const Qfat = (p, q) => um(null, [], '', 'Isso mesmo! ' + polyDeStr(p, q) + ' = ' + facStr(p, q) + '.', '', {html:polyDeStr(p, q), fat:{p, q}, passos:[passoFat(p, q, 'Qual é a fatoração?')]});
+  const Qfat2 = (p, q) => ({html:polyDeStr(p, q), classe:'expr', fat:{p, q},
+    passos:[passoPar(p, q), passoFat(p, q, p < 0 ? 'Os dois levam MENOS. Escolha a fatoração.' : 'Agora escolha a fatoração.')],
+    ok:'Isso mesmo! ' + polyDeStr(p, q) + ' = ' + facStr(p, q) + '.'});
+  const Qpar = (p, q) => ({html:polyDeStr(p, q), fat:{p, q}, passos:[passoPar(p, q)], ok:'Isso mesmo! ' + pares(p, q) + ': soma ' + absN(p + q) + ', vezes ' + absN(p * q) + '.'});
+  function Qmult(p, q){
+    const R = polyDeStr(p, q), certa = R;
+    const cand = unico([polyStr([p * q, p + q + 1, 1]), polyStr([p * q + 1, p + q, 1]), polyStr([p * q, p + q, 2]), polyStr([p + q, p * q, 1])]).filter(s => s !== certa);
+    return um('Multiplique os parênteses. Qual é o resultado?', [certa, cand[0], cand[1]], certa, 'Isso mesmo! ' + facStr(p, q) + ' = ' + R + '.', 'Use a janela e junte os gêmeos.', {html:facStr(p, q), mult:{p, q}});
+  }
+  const QcertoSN = (p, q, pe, qe) => {   // (x+pe)(x+qe) é a fatoração de x²+(p+q)x+pq ?
+    const sim = (pe === p && qe === q) || (pe === q && qe === p);
+    return um('A fatoração está CERTA?', ['SIM', 'NÃO'], sim ? 'SIM' : 'NÃO',
+              sim ? 'Isso mesmo! Multiplicando, volta ao polinômio.' : 'Isso mesmo! Multiplicando, NÃO volta ao polinômio: ' + facStr(pe, qe) + ' = ' + polyDeStr(pe, qe) + '.',
+              'Multiplique os parênteses e compare com o polinômio.', {html:polyDeStr(p, q) + ' &nbsp;=&nbsp; ' + facStr(pe, qe), sn:{p, q, pe, qe}});
+  };
+  const Qlig = (lista, ok) => ({tipo:'lig', texto:'Ligue cada polinômio à sua fatoração.', pares:lista.map(([p, q]) => [polyDeStr(p, q), facStr(p, q)]), lista,
+    ok:ok || 'Você ligou tudo certo!', dica:'Os dois números somam o do meio e multiplicam o sozinho.', passos:[]});
+  const QraizPar = n => um('Qual é a RAIZ de ' + parenStr(n) + ' ?', unico([String(-n), String(n), '0']).map(s => s.replace('-', MENOS)), String(-n).replace('-', MENOS),
+    'Isso mesmo! A raiz é ' + String(-n).replace('-', MENOS) + '.', 'A raiz é o número que faz o parêntese dar ZERO.', {raiz:{n}});
+  const QraizFat = (p, q) => {
+    const r1 = String(-p).replace('-', MENOS), r2 = String(-q).replace('-', MENOS);
+    const certa = r1 + ' e ' + r2;
+    const outras = unico([String(p).replace('-', MENOS) + ' e ' + String(q).replace('-', MENOS), r1 + ' e ' + String(q).replace('-', MENOS), String(p).replace('-', MENOS) + ' e ' + r2]).filter(s => s !== certa && s !== r2 + ' e ' + r1);
+    return um('Quais são as RAÍZES?', [certa, outras[0], outras[1]], certa, 'Isso mesmo! As raízes são ' + certa + '.', 'Cada parêntese dá zero numa raiz. Troque o sinal.', {html:facStr(p, q), raizes:{p, q}});
+  };
+  const comp = (texto, certa, errada, ok, dica) => um(texto, [certa, errada], certa, ok, dica);
+
+  /* ---------- as perguntas de cada seção ---------- */
+  criarQuiz('quiz1', [Qmult(1, 3), Qmult(2, 4), Qmult(3, 2), Qmult(1, 5)], 'Você lembrou da janela!');
+
+  criarQuiz('quiz2', [
+    comp('Fatorar é o ___ de multiplicar.', 'CONTRÁRIO', 'IGUAL', 'Isso mesmo! Fatorar é o CONTRÁRIO de multiplicar.', 'Multiplicar junta os parênteses. Fatorar separa.'),
+    um('Quantos PARÊNTESES tem a fatoração?', ['1', '2', '3'], '2', 'Isso mesmo! A fatoração tem DOIS parênteses.', 'Olhe os exemplos lá em cima: (x + 2)(x + 3).'),
+    Qfat(1, 2),
+    Qfat(2, 3),
+    Qlig([[1, 2], [1, 3], [2, 3]])
+  ], 'Você entendeu que fatorar é ao contrário!');
+
+  criarQuiz('quiz3', [
+    Qpar(2, 3), Qpar(3, 4), Qpar(2, 4), Qpar(1, 3),
+    comp('O número do MEIO é a ___ dos dois números.', 'SOMA', 'VEZES', 'Isso mesmo! O do meio é a SOMA.', 'O do meio vem de somar.'),
+    comp('O número SOZINHO é os dois números ___.', 'VEZES', 'SOMADOS', 'Isso mesmo! O sozinho é os dois VEZES.', 'O sozinho vem de multiplicar.')
+  ], 'Você dominou o truque dos dois números!');
+
+  criarQuiz('quiz4', [Qfat2(3, 4), Qfat2(2, 4), Qfat2(3, 5), Qfat2(1, 3), Qfat2(4, 5), Qfat2(1, 4)], 'Você sabe fatorar!');
+
+  criarQuiz('quiz5', [
+    Qlig([[1, 2], [1, 3], [2, 3]]), Qlig([[2, 4], [3, 4], [1, 4]]), Qlig([[3, 5], [2, 5], [1, 5]]), Qlig([[4, 5], [3, 6], [2, 6]])
+  ], 'Você ligou todos os polinômios às fatorações!');
+
+  criarQuiz('quiz6', [
+    QcertoSN(2, 3, 2, 3), QcertoSN(2, 3, 1, 6), QcertoSN(3, 4, 3, 4), QcertoSN(2, 4, 3, 3), Qmult(4, 2), Qmult(3, 3)
+  ], 'Você sabe conferir uma fatoração!');
+
+  criarQuiz('quiz7', [
+    QraizPar(-4), QraizPar(3), QraizPar(1),
+    QraizFat(-1, -5), QraizFat(-2, -3), QraizFat(-1, -4),
+    comp('Cada parêntese dá ZERO quando o x é a ___.', 'RAIZ', 'CASA', 'Isso mesmo! Dá zero na RAIZ.', 'Raiz é o número que dá zero.')
+  ], 'Você ligou a fatoração às raízes!');
+
+  criarQuiz('quiz8', [Qfat2(-2, -3), Qfat2(-3, -4), Qfat2(-2, -4), Qfat2(-1, -3), Qfat2(-3, -5),
+    comp('Meio MENOS e sozinho MAIS: os dois parênteses levam ___.', 'MENOS', 'MAIS', 'Isso mesmo! Os dois levam MENOS.', 'Se o do meio é menos e o sozinho é mais, os dois parênteses levam menos.')
+  ], 'Você fatora até com sinal de menos!');
+
+  criarQuiz('quiz9', [
+    Qfat2(2, 5), Qfat2(-2, -5), Qlig([[1, 6], [2, 6], [3, 3]]), Qmult(5, 2), QcertoSN(1, 5, 1, 5), QcertoSN(2, 6, 3, 4),
+    QraizFat(-3, -4), QraizFat(2, 3),
+    comp('Fatorar é escrever o polinômio com dois ___.', 'PARÊNTESES', 'BICHOS', 'Isso mesmo! Dois PARÊNTESES.', 'Dois parênteses multiplicados.')
+  ], 'Você terminou tudo! Parabéns, campeão da fatoração! 🏆');
+
+  demoJanela.iniciar(); demoAoContrario.iniciar(); demoTruque.iniciar();
+</script>
+
+<!-- ============ VLIBRAS (tradutor de Libras oficial do Governo Federal) ============ -->
+<div vw class="enabled">
+  <div vw-access-button class="active"></div>
+  <div vw-plugin-wrapper>
+    <div class="vw-plugin-top-wrapper"></div>
+  </div>
+</div>
+<script src="https://vlibras.gov.br/app/vlibras-plugin.js"></script>
+<script>
+  new window.VLibras.Widget('https://vlibras.gov.br/app');
+</script>
+
+</body>
+</html>
