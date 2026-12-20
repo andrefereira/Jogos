@@ -3,6 +3,7 @@ import * as E from './js/engine.js';
 import {SKILLS, WORLDS, MOEDA, skillById, worldSkills} from './js/skills.js';
 import {ESCOLA} from './js/escola.js';
 import {criarMapa} from './mapa.js';
+import {criarMusica, FAIXAS} from './musica.js';
 
 const CHAVE = 'proposia_v1';
 const $ = id => document.getElementById(id);
@@ -116,6 +117,14 @@ const FALAS = {
   aparencia: ['Minhas pontes são lindas... mas nem todas ficam de pé!', 'Cuidado com a ponte que afirma o consequente.'],
 };
 let mapa = null;
+const musica = criarMusica(f => { $('tocando').hidden = !f; if (f) $('tocando-nome').textContent = f.titulo; });
+function botaoSom() { $('btn-som').textContent = musica.ligado ? '🔊' : '🔇'; }
+$('btn-som').addEventListener('click', () => {
+  if (mapa) musica.entrarNoMundo(mapa.mundo);
+  musica.ligar(!musica.ligado); st.settings = st.settings || {}; st.settings.sound = musica.ligado; salvar(); botaoSom();
+});
+$('btn-proxima-musica').addEventListener('click', () => musica.proxima());
+for (const f of Object.values(FAIXAS)) { const li = document.createElement('li'); li.textContent = f.titulo + ' — ' + f.credito; $('lista-creditos').append(li); }
 const ICONE_LUGAR = {2: '🛂', 4: '🪞', 7: '🍦', 9: '💃', 1: '⛲', 11: '🏰', 15: '🙂', 16: '🙁', 17: '🌼', 34: '🏰'};
 function infoObjeto(o) {
   if (o.tipo === 'lugar') {
@@ -144,7 +153,7 @@ function acaoObjeto(o) {
     mapa.carregar(o.para, null);
     const volta = mapa.mapa.objs.find(x => x.tipo === 'portal' && x.para === de);
     if (volta) mapa.carregar(o.para, {x: volta.porta[0] + .5, y: volta.porta[1] + .5});
-    st.pos = mapa.pos; salvar(); cabecalhoMundo(); toast('🌀 Bem-vindo a ' + WORLDS[o.para - 1].nome + '!');
+    st.pos = mapa.pos; salvar(); cabecalhoMundo(); musica.entrarNoMundo(o.para); toast('🌀 Bem-vindo a ' + WORLDS[o.para - 1].nome + '!');
   }
 }
 function painelPerto(o) {
@@ -235,8 +244,12 @@ function telaMapa() {
   mapa.carregar(w, pos);
   mundoAtual = w;
   cabecalhoMundo(); mapa.iniciar();
+  const somLigado = !(st.settings && st.settings.sound === false);
+  musica.entrarNoMundo(w);
+  if (musica.ligado !== somLigado) musica.ligar(somLigado); else if (somLigado) musica.tocar();
+  botaoSom();
 }
-function sairDoMapa() { if (mapa) { mapa.parar(); st.pos = mapa.pos; salvar(); } document.body.classList.remove('modo-mapa'); }
+function sairDoMapa() { musica.pausar(); if (mapa) { mapa.parar(); st.pos = mapa.pos; salvar(); } document.body.classList.remove('modo-mapa'); }
 $('btn-perfil').addEventListener('click', () => { sairDoMapa(); telaPerfil(); });
 $('btn-ajuda').addEventListener('click', () => { sairDoMapa(); mostrar('tela-ajuda'); });
 $('btn-sair-ajuda').addEventListener('click', () => telaMapa());

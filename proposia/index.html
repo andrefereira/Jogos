@@ -40,10 +40,12 @@
       <div class="hud-nome"><b id="hud-nome"></b><small id="hud-turma"></small></div>
       <div class="hud-num" title="Experiência"><span>⭐</span><b id="hud-xp">0</b><small>XP</small></div>
       <div class="hud-num" title="Verdades"><span class="moeda">V</span><b id="hud-moedas">0</b></div>
+      <button class="btn-som" id="btn-som" aria-label="Ligar ou desligar a música" title="Música">🔊</button>
     </header>
 
     <div id="missao-dia" class="missao-faixa"></div>
     <div class="mundo-titulo"><b id="mundo-nome"></b><small id="mundo-sub"></small></div>
+    <div class="tocando" id="tocando" hidden><span>♪</span><span id="tocando-nome"></span><button id="btn-proxima-musica" aria-label="Próxima música" title="Próxima música">⏭</button></div>
     <div class="moldura-mapa"><canvas id="mapa" aria-label="Mapa do mundo. Use as setas ou toque para andar."></canvas></div>
     <div id="painel-perto" class="cartao painel-perto"></div>
     <div class="dpad" id="dpad">
@@ -167,6 +169,11 @@
       <p>🌀 <b>Portais:</b> levam para o próximo mundo quando o seu domínio médio do mundo chega a 60%.</p>
       <p>🛍️ <b>Loja:</b> use suas Verdades para comprar chapéus, companheiros e molduras.</p>
       <p>💬 <b>Conversar:</b> toque nas pessoas e nas criaturas de pergaminho.</p>
+      <p>🔊 <b>Música:</b> o botão no alto liga e desliga a música clássica do mapa.</p>
+    </div>
+    <div class="cartao ajuda creditos">
+      <b>Músicas</b>
+      <ul id="lista-creditos"></ul>
     </div>
   </section>
 
