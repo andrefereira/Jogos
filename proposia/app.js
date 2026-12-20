@@ -1,6 +1,8 @@
 // Interface do jogo Proposia. Usa o motor em js/ (engine, skills, content) sem alterá-lo.
 import * as E from './js/engine.js';
 import {SKILLS, WORLDS, MOEDA, skillById, worldSkills} from './js/skills.js';
+import {ESCOLA} from './js/escola.js';
+import {criarMapa} from './mapa.js';
 
 const CHAVE = 'proposia_v1';
 const $ = id => document.getElementById(id);
@@ -48,16 +50,18 @@ function carregar() {
 // ---------- telas ----------
 function mostrar(id) {
   document.querySelectorAll('.tela').forEach(t => t.classList.toggle('ativa', t.id === id));
+  document.body.classList.toggle('modo-mapa', id === 'tela-mapa');
   window.scrollTo(0, 0);
 }
 function toast(msg) {
   const t = $('toast'); t.textContent = msg; t.hidden = false;
   clearTimeout(toast.h); toast.h = setTimeout(() => { t.hidden = true; }, 2600);
 }
-function corFundo(w) { document.body.className = 'mundo-' + w; }
+function corFundo(w) { for (let i = 1; i <= 4; i++) document.body.classList.toggle('mundo-' + i, i === w); }
 
 function desenharAvatar(box) {
-  box.replaceChildren(document.createTextNode(AVATAR_BASE));
+  const im = document.createElement('img'); im.src = 'img/s_' + (st.avatar || 'menino') + '.png'; im.alt = ''; im.className = 'av-img';
+  box.replaceChildren(im);
   const eq = st.equipped || {};
   const it = id => ITENS.find(i => i.id === id);
   if (eq.chapeu && it(eq.chapeu)) box.append(el('span', 'chapeu', it(eq.chapeu).ic));
@@ -85,72 +89,202 @@ $('btn-comecar').addEventListener('click', () => {
   if (!nome) { $('nome').focus(); toast('Escreva o seu nome para começar.'); return; }
   const turma = $('turma').value.trim();
   st = E.newState({id: nome.toLowerCase() + '-' + Date.now().toString(36), name: nome, turma});
+  st.avatar = avatarEscolhido;
   salvar(); mundoAtual = 1; telaMapa();
 });
+let avatarEscolhido = 'menina';
+document.querySelectorAll('.av-op').forEach(b => b.addEventListener('click', () => {
+  avatarEscolhido = b.dataset.av; document.querySelectorAll('.av-op').forEach(x => x.classList.toggle('ativo', x === b));
+}));
 $('nome').addEventListener('keydown', e => { if (e.key === 'Enter') $('btn-comecar').click(); });
-$('btn-continuar').addEventListener('click', () => { st = carregar(); if (st) { mundoAtual = mundoMaisAlto(); telaMapa(); } });
+$('btn-continuar').addEventListener('click', () => { st = carregar(); if (st) { mundoAtual = st.pos && st.pos.w ? st.pos.w : mundoMaisAlto(); telaMapa(); } });
 
 function mundoMaisAlto() { let w = 1; for (const m of WORLDS) if (E.portalOpen(st, m.id)) w = m.id; return w; }
 
-// ---------- mapa ----------
-function telaMapa() {
-  atualizarHud(); corFundo(mundoAtual);
-  // missão do dia
-  const d = E.dailyMission(st), box = $('missao-dia');
-  box.replaceChildren();
-  if (d) {
-    const linha = el('div', 'missao-dia');
-    linha.append(el('div', 'ic', '🎯'));
-    const tx = el('div', 'tx'); tx.append(el('small', null, 'Missão do dia'), el('div', null, d.nome), el('div', 'falta', d.lugar + ' · ' + WORLDS[d.mundo - 1].nome));
-    const b = el('button', 'btn ouro pequeno', 'Jogar');
-    b.addEventListener('click', () => iniciarMissao(d.id));
-    linha.append(tx, b); box.append(linha);
-  } else {
-    box.append(el('div', null, '🏆 Você dominou todas as habilidades de Proposia! Continue treinando quando quiser.'));
+// ---------- mapa (cenário para andar) ----------
+const GUIA_IMG = {'Senhor x': 'senhorx', 'Mestre Inferêncio': 'inferencio', 'General E': 'generale', 'Senhor OU': 'senhorou',
+  'Engenheiro Aparência': 'aparencia', 'Governador de Proposia': 'governador', 'Mestra de Dança': 'mestradanca', 'Criatura-proposição': 'criatura_feliz'};
+const ROSTO = {senhorx: 1, inferencio: 1, generale: 1, senhorou: 1, aparencia: 1, governador: 1};
+const imgGuia = nome => { const k = GUIA_IMG[nome]; if (!k) return null; return ROSTO[k] ? 'img/r_' + k + '.jpg' : 'img/s_' + k + '.png'; };
+const FALAS = {
+  senhorx: ['Aqui só entram proposições: frases que são verdadeiras ou falsas!', 'Perguntas e ordens não passam pela Imigração.'],
+  governador: ['Bem-vindo a Proposia! Os lugares trancados abrem quando você treina os anteriores.', 'Na Praça Central tudo começa: verdadeiro ou falso?'],
+  generale: ['No meu quartel, “p e q” só é verdadeira quando as duas são verdadeiras!'],
+  senhorou: ['Com o OU, basta uma ser verdadeira. Quer um sorvete?', 'Na minha loja tem coisas bonitas para o seu personagem.'],
+  mestradanca: ['No ↔, os dois dançam juntos: ou os dois são V, ou os dois são F.'],
+  inferencio: ['Uma ponte firme leva de premissas verdadeiras a uma conclusão verdadeira.', 'Visite a escola para conhecer minhas ferramentas!'],
+  aparencia: ['Minhas pontes são lindas... mas nem todas ficam de pé!', 'Cuidado com a ponte que afirma o consequente.'],
+};
+let mapa = null;
+const ICONE_LUGAR = {2: '🛂', 4: '🪞', 7: '🍦', 9: '💃', 1: '⛲', 11: '🏰', 15: '🙂', 16: '🙁', 17: '🌼', 34: '🏰'};
+function infoObjeto(o) {
+  if (o.tipo === 'lugar') {
+    const s = skillById(o.skill), m = E.mastery(st, s.id), lib = E.unlocked(st, s.id);
+    return {nome: s.lugar, trancado: !lib, dominio: lib ? m : null, icone: !lib ? '🔒' : E.level(m) === 'dominada' ? '★' : null};
   }
-  // abas
-  const abas = $('abas-mundos'); abas.replaceChildren();
-  for (const w of WORLDS) {
-    const aberto = E.portalOpen(st, w.id);
-    const b = el('button', 'aba' + (w.id === mundoAtual ? ' ativa' : '') + (aberto ? '' : ' trancada'));
-    b.append(el('span', 'ic', aberto ? ICONE_MUNDO[w.id] : '🔒'), el('span', null, w.nome));
-    b.addEventListener('click', () => { mundoAtual = w.id; telaMapa(); });
-    abas.append(b);
-  }
-  // informação do mundo
-  const w = WORLDS[mundoAtual - 1], aberto = E.portalOpen(st, w.id), info = $('mundo-info');
-  info.replaceChildren(el('h2', null, ICONE_MUNDO[w.id] + ' ' + w.nome), el('p', null, w.tema + ' · ' + w.volume));
-  const media = Math.round(E.worldAvg(st, w.id));
-  const p = el('div', 'portal');
-  if (!aberto) {
-    const ant = WORLDS[w.id - 2];
-    p.textContent = `🔒 O ${w.id === 1 ? 'portal' : ant.portal} abre quando o domínio médio de ${ant.nome} chegar a ${E.RULE.portal}%. Agora está em ${Math.round(E.worldAvg(st, ant.id))}%.`;
-  } else {
-    p.textContent = `Domínio médio deste mundo: ${media}%` + (w.id < 4 ? ` · ${w.portal} abre com ${E.RULE.portal}%` : '');
-  }
-  info.append(p);
-  // lugares
-  const lista = $('lista-lugares'); lista.replaceChildren();
-  for (const s of worldSkills(w.id)) {
-    const m = E.mastery(st, s.id), lib = E.unlocked(st, s.id), nv = E.level(m);
-    const li = el('li');
-    const b = el('button', 'lugar' + (nv === 'dominada' ? ' dominada' : ''));
-    b.disabled = !lib;
-    b.append(el('div', 'num', lib ? (nv === 'dominada' ? '★' : s.id) : '🔒'));
-    const c = el('div', 'corpo');
-    c.append(el('small', null, s.lugar), el('b', null, s.nome));
-    if (lib) { const br = el('div', 'barra'); const i = el('i'); i.style.width = m + '%'; br.append(i); c.append(br); }
-    else if (aberto) c.append(el('div', 'falta', 'Precisa de ' + E.RULE.desbloqueio + '% em: ' + E.missing(st, s.id).map(x => x.nome).join(', ')));
-    else c.append(el('div', 'falta', 'Abra o portal deste mundo primeiro.'));
-    b.append(c);
-    if (lib) b.append(el('div', 'pct', m + '%'));
-    b.addEventListener('click', () => iniciarMissao(s.id));
-    li.append(b); lista.append(li);
-  }
-  mostrar('tela-mapa');
+  const w = WORLDS[mapa.mundo - 1];
+  if (o.tipo === 'escola') return {nome: 'Escola · ' + w.escola.guia, icone: '🏫'};
+  if (o.tipo === 'loja') return {nome: w.loja.nome, icone: '🛍️'};
+  if (o.tipo === 'portal') { const d = WORLDS[o.para - 1]; return {nome: '→ ' + d.nome, trancado: !E.portalOpen(st, o.para), icone: '🌀'}; }
+  return {nome: ''};
 }
-$('btn-loja').addEventListener('click', () => telaLoja());
-$('btn-perfil').addEventListener('click', () => telaPerfil());
+function visual() {
+  const it = id => ITENS.find(i => i.id === id); const eq = st.equipped || {};
+  return {avatar: st.avatar || 'menino', chapeu: eq.chapeu && it(eq.chapeu) ? it(eq.chapeu).ic : null,
+    amigo: eq.amigo && it(eq.amigo) ? it(eq.amigo).ic : null, cor: eq.cor && it(eq.cor) ? it(eq.cor).cor : null};
+}
+function acaoObjeto(o) {
+  if (o.tipo === 'conversa') { mapa.conversar(o.npc); return; }
+  if (o.tipo === 'lugar') { if (E.unlocked(st, o.skill)) { sairDoMapa(); iniciarMissao(o.skill); } else toast('Este lugar ainda está trancado.'); }
+  else if (o.tipo === 'escola') { sairDoMapa(); telaEscola(mapa.mundo); }
+  else if (o.tipo === 'loja') { sairDoMapa(); telaLoja(); }
+  else if (o.tipo === 'portal') {
+    if (!E.portalOpen(st, o.para)) { toast('Portal fechado. Chegue a ' + E.RULE.portal + '% de domínio médio no mundo anterior.'); return; }
+    const de = mapa.mundo; mundoAtual = o.para;
+    mapa.carregar(o.para, null);
+    const volta = mapa.mapa.objs.find(x => x.tipo === 'portal' && x.para === de);
+    if (volta) mapa.carregar(o.para, {x: volta.porta[0] + .5, y: volta.porta[1] + .5});
+    st.pos = mapa.pos; salvar(); cabecalhoMundo(); toast('🌀 Bem-vindo a ' + WORLDS[o.para - 1].nome + '!');
+  }
+}
+function painelPerto(o) {
+  const box = $('painel-perto'); box.replaceChildren();
+  if (!o) { box.append(el('div', 'dica-andar', '🚶 Ande até a porta de um lugar para entrar. Toque nas pessoas para conversar.')); return; }
+  const bts = el('div', 'bts');
+  const botao = (txt, cls, fn) => { const b = el('button', 'btn pequeno ' + cls, txt); b.addEventListener('click', fn); bts.append(b); return b; };
+  const rosto = src => { const i = el('img', 'rosto'); i.src = src; i.alt = ''; return i; };
+  const tx = el('div', 'tx');
+  if (o.tipo === 'conversa') {
+    const n = o.npc;
+    box.append(rosto('img/' + n.img));
+    tx.append(el('b', null, n.tipo === 'criatura' ? 'Criatura-proposição' : nomeGente(n.nome)), el('div', 'falta', n.tipo === 'criatura' ? 'Toque para ouvir o que ela afirma.' : 'Toque para conversar.'));
+    box.append(tx, bts); botao('💬 Conversar', 'ouro', () => mapa.conversar(n)); return;
+  }
+  if (o.tipo === 'lugar') {
+    const s = skillById(o.skill), m = E.mastery(st, s.id), lib = E.unlocked(st, s.id), src = imgGuia(s.quem);
+    if (src) box.append(rosto(src)); else box.append(el('div', 'ic', ICONE_LUGAR[s.id] || '🏠'));
+    tx.append(el('small', null, `Lição ${s.licao} · ${s.lugar}`), el('b', null, s.nome));
+    if (lib) { const br = el('div', 'barra'); const i = el('i'); i.style.width = m + '%'; br.append(i); tx.append(br, el('div', 'falta', `Domínio: ${m}% · com ${s.quem}`)); }
+    else tx.append(el('div', 'falta', '🔒 Precisa de ' + E.RULE.desbloqueio + '% em: ' + E.missing(st, s.id).map(x => x.nome).join(', ')));
+    box.append(tx, bts);
+    if (lib) botao('⚔️ Entrar', 'ouro', () => acaoObjeto(o));
+    botao('🏫 Aprender', 'claro', () => { sairDoMapa(); telaEscola(s.mundo, s.id); });
+    return;
+  }
+  const w = WORLDS[mapa.mundo - 1];
+  if (o.tipo === 'escola') {
+    const src = w.id === 1 ? 'img/r_senhorx.jpg' : w.id >= 3 ? 'img/r_inferencio.jpg' : null;
+    if (src) box.append(rosto(src)); else box.append(el('div', 'ic', '👷'));
+    tx.append(el('small', null, w.escola.nome), el('b', null, 'Escola de ' + w.nome), el('div', 'falta', 'Aprenda os conceitos de cada lição antes das missões.'));
+    box.append(tx, bts); botao('🏫 Entrar', 'ouro', () => acaoObjeto(o)); return;
+  }
+  if (o.tipo === 'loja') {
+    box.append(el('div', 'ic', '🛍️')); tx.append(el('small', null, 'Loja'), el('b', null, w.loja.nome), el('div', 'falta', 'Atendimento: ' + w.loja.dono));
+    box.append(tx, bts); botao('🛍️ Entrar', 'ouro', () => acaoObjeto(o)); return;
+  }
+  if (o.tipo === 'portal') {
+    const d = WORLDS[o.para - 1], ab = E.portalOpen(st, o.para);
+    box.append(el('div', 'ic', ab ? '🌀' : '🔒'));
+    tx.append(el('small', null, 'Portal'), el('b', null, 'Para ' + d.nome), el('div', 'falta', ab ? d.tema : `Abre com ${E.RULE.portal}% de domínio médio em ${WORLDS[o.para - 2] ? WORLDS[o.para - 2].nome : 'o mundo anterior'}.`));
+    box.append(tx, bts); if (ab) botao('🌀 Atravessar', 'ouro', () => acaoObjeto(o));
+  }
+}
+function nomeGente(k) { return Object.keys(GUIA_IMG).find(n => GUIA_IMG[n] === k) || 'Morador'; }
+function criarMapaSeNecessario() {
+  if (mapa) return;
+  mapa = criarMapa($('mapa'), {
+    info: infoObjeto, visual, acao: acaoObjeto, perto: painelPerto,
+    chegou: o => painelPerto(o),
+    mudouPosicao: pos => { st.pos = pos; salvar(); },
+    fala: k => { const f = FALAS[k] || ['Olá!']; return f[Math.floor(Math.random() * f.length)]; },
+  });
+  document.querySelectorAll('#dpad button').forEach(b => {
+    const k = b.dataset.k;
+    b.addEventListener('pointerdown', e => { e.preventDefault(); mapa.segurar(k, true); });
+    for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, () => mapa.segurar(k, false));
+  });
+}
+function cabecalhoMundo() {
+  const w = WORLDS[mapa.mundo - 1];
+  $('mundo-nome').textContent = ICONE_MUNDO[w.id] + ' ' + w.nome;
+  $('mundo-sub').textContent = `${w.tema} · domínio médio ${Math.round(E.worldAvg(st, w.id))}%`;
+  corFundo(w.id);
+  faixaMissaoDia();
+}
+function faixaMissaoDia() {
+  const d = E.dailyMission(st), box = $('missao-dia'); box.replaceChildren();
+  if (!d) { box.append(el('div', 'tx', '🏆 Você dominou todas as habilidades! Continue treinando quando quiser.')); mapa.marcar(null); return; }
+  const tx = el('div', 'tx'); tx.append(el('small', null, '🎯 Missão do dia'), el('span', null, `${d.nome} · ${d.lugar} (${WORLDS[d.mundo - 1].nome})`));
+  const b = el('button', 'btn ouro pequeno', 'Mostrar o caminho');
+  b.addEventListener('click', () => {
+    if (d.mundo === mapa.mundo) { const o = mapa.mapa.objs.find(x => x.skill === d.id); mapa.marcar(o); mapa.irAoObjeto(o); }
+    else {
+      const p = mapa.mapa.objs.filter(x => x.tipo === 'portal' && E.portalOpen(st, x.para)).sort((a, b2) => Math.abs(a.para - d.mundo) - Math.abs(b2.para - d.mundo))[0];
+      if (p) { mapa.marcar(p); mapa.irAoObjeto(p); toast('Esse lugar fica em ' + WORLDS[d.mundo - 1].nome + '. Vá pelo portal!'); }
+    }
+  });
+  box.append(tx, b);
+  const o = mapa.mapa.objs.find(x => x.skill === d.id); mapa.marcar(o || null);
+}
+function telaMapa() {
+  atualizarHud(); criarMapaSeNecessario();
+  document.body.classList.add('modo-mapa');
+  mostrar('tela-mapa');
+  const pos = st.pos && st.pos.w ? st.pos : null;
+  const w = pos ? pos.w : mundoAtual;
+  mapa.carregar(w, pos);
+  mundoAtual = w;
+  cabecalhoMundo(); mapa.iniciar();
+}
+function sairDoMapa() { if (mapa) { mapa.parar(); st.pos = mapa.pos; salvar(); } document.body.classList.remove('modo-mapa'); }
+$('btn-perfil').addEventListener('click', () => { sairDoMapa(); telaPerfil(); });
+$('btn-ajuda').addEventListener('click', () => { sairDoMapa(); mostrar('tela-ajuda'); });
+$('btn-sair-ajuda').addEventListener('click', () => telaMapa());
+
+// ---------- escola ----------
+const CENA_LICAO = {1: 'c_mapa', 2: 'c_imigracao', 3: 'c_portao', 4: 'c_espelho', 7: 'c_praia', 12: 'c_espelho2', 15: 'c_colina', 16: 'c_colina', 17: 'c_colina', 18: 'c_rio', 19: 'c_pontes', 20: 'c_rio', 24: 'c_aparencia'};
+const CENA_MUNDO = {1: 'c_mapa', 2: 'c_colina', 3: 'c_rio', 4: 'c_pontes'};
+const ICONE_LICAO = {4: 'neg', 6: 'e', 7: 'ou', 8: 'se', 9: 'sse', 22: 'mp', 23: 'mt', 25: 'sh', 26: 'sd', 27: 'simp', 28: 'conj', 29: 'adic', 30: 'dc', 19: 'ponte', 31: 'ponte'};
+let escolaMundo = 1, aulaAtual = null;
+function telaEscola(w, abrir) {
+  escolaMundo = w; const W_ = WORLDS[w - 1]; corFundo(w);
+  $('escola-nome').textContent = W_.escola.nome;
+  const r = $('escola-rosto'); r.replaceChildren();
+  const src = w === 1 ? 'img/r_senhorx.jpg' : w >= 3 ? 'img/r_inferencio.jpg' : null;
+  if (src) { const i = el('img'); i.src = src; i.alt = ''; r.append(i); } else r.textContent = '👷';
+  $('escola-fala').textContent = `Olá, ${st.student.name}! Eu sou o ${W_.escola.guia}. Aqui você aprende o que precisa para cada lugar de ${W_.nome}. Escolha uma aula:`;
+  $('escola-cena').src = 'img/' + CENA_MUNDO[w] + '.jpg';
+  const lista = $('escola-licoes'); lista.replaceChildren();
+  for (const s of worldSkills(w)) {
+    const b = el('button', 'aula-item');
+    if (ICONE_LICAO[s.id]) { const i = el('img'); i.src = 'img/i_' + ICONE_LICAO[s.id] + '.png'; i.alt = ''; b.append(i); } else b.append(el('div', 'n', s.licao));
+    const tx = el('div', 'tx'); tx.append(el('small', null, `Lição ${s.licao} · ${s.lugar}`), el('b', null, s.nome)); b.append(tx);
+    if ((st.lidas || []).includes(s.id)) b.append(el('span', 'ok', '✓ lida'));
+    b.addEventListener('click', () => abrirAula(s.id));
+    lista.append(b);
+  }
+  $('escola-lista').hidden = false; $('escola-aula').hidden = true;
+  mostrar('tela-escola');
+  if (abrir) abrirAula(abrir);
+}
+function abrirAula(id) {
+  const s = skillById(id); aulaAtual = id;
+  $('aula-num').textContent = `Lição ${s.licao} · ${s.lugar}`;
+  $('aula-titulo').textContent = s.nome;
+  const cena = $('aula-cena');
+  if (CENA_LICAO[id]) { cena.src = 'img/' + CENA_LICAO[id] + '.jpg'; cena.hidden = false; } else cena.hidden = true;
+  $('aula-texto').innerHTML = ESCOLA[id] || '<p>Aula em preparação.</p>'; // texto da própria apostila
+  $('btn-aula-jogo').href = '../licao' + id + '.html';
+  const lib = E.unlocked(st, id);
+  $('btn-aula-missao').hidden = !lib;
+  $('escola-lista').hidden = true; $('escola-aula').hidden = false;
+  window.scrollTo(0, 0);
+  st.lidas = st.lidas || [];
+  if (!st.lidas.includes(id)) { st.lidas.push(id); st.coins += 5; E.addXP(st, 5); salvar(); toast('📖 Primeira leitura: +5 ' + MOEDA.plural); }
+}
+$('btn-aula-voltar').addEventListener('click', () => telaEscola(escolaMundo));
+$('btn-aula-missao').addEventListener('click', () => { if (aulaAtual && E.unlocked(st, aulaAtual)) iniciarMissao(aulaAtual); });
+$('btn-sair-escola').addEventListener('click', () => { if (!$('escola-aula').hidden) telaEscola(escolaMundo); else telaMapa(); });
 
 // ---------- missão ----------
 function iniciarMissao(skillId) {
@@ -311,7 +445,8 @@ function terminarMissao() {
     est.hidden = false; est.replaceChildren();
     est.append(el('div', null, `📖 Houve ${r.study}. Vale a pena rever a Lição ${s.licao} antes de jogar de novo. `));
     const a = el('a', null, 'Abrir a Lição ' + s.licao + ' →'); a.href = '../licao' + s.id + '.html'; a.target = '_blank'; a.rel = 'noopener';
-    est.append(a);
+    const b = el('button', 'btn claro pequeno', '🏫 Ver a aula na escola'); b.addEventListener('click', () => telaEscola(s.mundo, s.id));
+    est.append(a, el('br'), b);
   } else est.hidden = true;
   const novos = $('r-novos'); novos.replaceChildren();
   const nh = SKILLS.filter(x => E.unlocked(st, x.id) && !desbloqAntes.has(x.id));
@@ -322,11 +457,11 @@ function terminarMissao() {
   mostrar('tela-resultado');
 }
 $('btn-repetir').addEventListener('click', () => { if (missao) iniciarMissao(missao.skill); });
-$('btn-voltar-mapa').addEventListener('click', () => { if (missao) mundoAtual = skillById(missao.skill).mundo; missao = null; telaMapa(); });
+$('btn-voltar-mapa').addEventListener('click', () => { missao = null; telaMapa(); });
 
 // ---------- loja ----------
 function telaLoja() {
-  const w = WORLDS[mundoAtual - 1];
+  const w = WORLDS[(mapa ? mapa.mundo : mundoAtual) - 1];
   const abertoW = E.portalOpen(st, w.id);
   $('loja-nome').textContent = abertoW ? w.loja.nome : 'Loja';
   $('loja-dono').textContent = abertoW ? `Atendimento: ${w.loja.dono}. Cada mundo tem a sua loja, que abre junto com o portal.` : 'Esta loja abre junto com o portal do mundo.';

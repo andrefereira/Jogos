@@ -17,6 +17,11 @@
     <div class="cartao">
       <label for="nome">Como você se chama?</label>
       <input id="nome" maxlength="24" autocomplete="off" placeholder="Seu nome">
+      <label>Escolha seu personagem</label>
+      <div class="escolha-av" id="escolha-av">
+        <button type="button" class="av-op ativo" data-av="menina"><img src="img/s_menina.png" alt="">Menina</button>
+        <button type="button" class="av-op" data-av="menino"><img src="img/s_menino.png" alt="">Menino</button>
+      </div>
       <label for="turma">Turma (opcional)</label>
       <input id="turma" maxlength="24" autocomplete="off" placeholder="Ex.: 6º ano A">
       <button id="btn-comecar" class="btn ouro">▶ Começar</button>
@@ -37,15 +42,19 @@
       <div class="hud-num" title="Verdades"><span class="moeda">V</span><b id="hud-moedas">0</b></div>
     </header>
 
-    <div id="missao-dia" class="cartao destaque"></div>
-
-    <nav class="abas" id="abas-mundos"></nav>
-    <div id="mundo-info" class="mundo-info"></div>
-    <ol id="lista-lugares" class="lugares"></ol>
-
+    <div id="missao-dia" class="missao-faixa"></div>
+    <div class="mundo-titulo"><b id="mundo-nome"></b><small id="mundo-sub"></small></div>
+    <div class="moldura-mapa"><canvas id="mapa" aria-label="Mapa do mundo. Use as setas ou toque para andar."></canvas></div>
+    <div id="painel-perto" class="cartao painel-perto"></div>
+    <div class="dpad" id="dpad">
+      <button data-k="ArrowUp" aria-label="Cima">▲</button>
+      <button data-k="ArrowLeft" aria-label="Esquerda">◀</button>
+      <button data-k="ArrowDown" aria-label="Baixo">▼</button>
+      <button data-k="ArrowRight" aria-label="Direita">▶</button>
+    </div>
     <footer class="rodape">
-      <button class="btn claro" id="btn-loja">🛍️ Loja</button>
       <button class="btn claro" id="btn-perfil">👤 Meu progresso</button>
+      <button class="btn claro" id="btn-ajuda">❔ Como jogar</button>
       <a class="btn claro" href="../index.html">📚 Lições</a>
     </footer>
   </section>
@@ -111,6 +120,54 @@
     </div>
     <div id="loja-itens" class="loja-itens"></div>
     <p class="nota">Comprar gasta Verdades, mas nunca tira o seu XP.</p>
+  </section>
+
+  <!-- ESCOLA -->
+  <section id="tela-escola" class="tela">
+    <header class="barra-missao">
+      <button class="btn-x" id="btn-sair-escola" aria-label="Voltar">←</button>
+      <h2 class="loja-titulo" id="escola-nome">Escola</h2>
+      <span></span>
+    </header>
+    <div id="escola-lista">
+      <div class="cartao guia">
+        <div class="guia-rosto" id="escola-rosto"></div>
+        <p id="escola-fala"></p>
+      </div>
+      <img class="cena" id="escola-cena" alt="">
+      <div id="escola-licoes" class="escola-licoes"></div>
+    </div>
+    <div id="escola-aula" hidden>
+      <div class="cartao aula">
+        <small id="aula-num"></small>
+        <h2 id="aula-titulo"></h2>
+        <img class="cena" id="aula-cena" alt="" hidden>
+        <div id="aula-texto" class="aula-texto"></div>
+      </div>
+      <div class="acoes coluna">
+        <button class="btn ouro" id="btn-aula-missao">⚔️ Fazer a missão deste lugar</button>
+        <a class="btn claro" id="btn-aula-jogo" target="_blank" rel="noopener">🎮 Jogar o joguinho da lição</a>
+        <button class="btn claro" id="btn-aula-voltar">← Outras aulas</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- AJUDA -->
+  <section id="tela-ajuda" class="tela">
+    <header class="barra-missao">
+      <button class="btn-x" id="btn-sair-ajuda" aria-label="Voltar">←</button>
+      <h2 class="loja-titulo">Como jogar</h2>
+      <span></span>
+    </header>
+    <div class="cartao ajuda">
+      <p>🚶 <b>Andar:</b> use as setas (ou W, A, S, D), os botões ▲▼◀▶ ou toque no lugar para onde quer ir.</p>
+      <p>🚪 <b>Entrar:</b> chegue na porta de um lugar e aperte <b>Entrar</b> (ou Enter). Cada lugar tem uma missão de uma lição da apostila.</p>
+      <p>🏫 <b>Escola:</b> antes da missão, entre na escola do mundo para aprender o conceito daquela lição.</p>
+      <p>🔒 <b>Lugares trancados:</b> abrem quando você tem 60% nos lugares anteriores.</p>
+      <p>🌀 <b>Portais:</b> levam para o próximo mundo quando o seu domínio médio do mundo chega a 60%.</p>
+      <p>🛍️ <b>Loja:</b> use suas Verdades para comprar chapéus, companheiros e molduras.</p>
+      <p>💬 <b>Conversar:</b> toque nas pessoas e nas criaturas de pergaminho.</p>
+    </div>
   </section>
 
   <!-- PERFIL -->

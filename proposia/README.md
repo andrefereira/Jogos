@@ -12,7 +12,11 @@ Para rodar no computador, sirva a pasta do repositório com um servidor simples 
 
 ## Estrutura
 
-- `index.html`, `style.css`, `app.js`: a interface (início, mapa dos mundos, missões, resultado, loja e progresso)
+- `index.html`, `style.css`, `app.js`: a interface (início, missões, resultado, escola, loja e progresso)
+- `mapa.js`: o cenário onde o aluno anda (desenho em canvas, movimento, portas, portais e conversas)
+- `js/mapas.js`: a planta dos 4 mundos (terreno, lugares, escola, loja, portais e moradores)
+- `js/escola.js`: as aulas da Escola, com o texto da apostila (gerado por `ferramentas/gerar_escola.py`)
+- `img/`: personagens, cenas e ícones recortados das ilustrações da apostila (gerados por `ferramentas/gerar_imagens.py`)
 
 - `js/engine.js`: motor adaptativo (domínio, desbloqueios, missões, correção, XP e moeda)
 - `js/skills.js`: mundos, habilidades e pré-requisitos
