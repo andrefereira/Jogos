@@ -34,3 +34,10 @@ node proposia/tests/run.mjs      # testes completos
 node proposia/tests/smoke.mjs    # gera muitas questões de cada gerador
 node proposia/tests/amostra.mjs 1 8 22   # mostra exemplos das habilidades indicadas
 ```
+
+## Músicas
+
+O mapa toca música clássica (botão 🔊 no alto para ligar e desligar). Gravações do Wikimedia Commons:
+
+- Satie, Gymnopédie nº 1: Robin Alciatore, domínio público ("Erik Satie - gymnopedies - la 1 ere. lent et douloureux.ogg").
+- Vivaldi, A Primavera, 1º movimento: John Harrison (violino), CC BY-SA 4.0 ("01 - Vivaldi Spring mvt 1 Allegro - John Harrison violin.ogg"). Convertida para mp3.

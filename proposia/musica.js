@@ -2,7 +2,7 @@
 // (Wikimedia Commons); os créditos estão em CREDITOS e na tela "Como jogar".
 export const FAIXAS = {
   satie:   {arq: 'satie-gymnopedie-1.mp3', titulo: 'Satie · Gymnopédie nº 1', credito: 'Robin Alciatore, domínio público (Wikimedia Commons)'},
-  vivaldi: {arq: 'vivaldi-primavera-1.mp3', titulo: 'Vivaldi · A Primavera, 1º movimento', credito: 'John Harrison (violino) e Wichita State University Chamber Players, licença CC BY-SA 4.0 (Wikimedia Commons)'},
+  vivaldi: {arq: 'vivaldi-primavera-1.mp3', titulo: 'Vivaldi · A Primavera, 1º movimento', credito: 'John Harrison (violino), licença CC BY-SA 4.0 (Wikimedia Commons, “01 - Vivaldi Spring mvt 1 Allegro - John Harrison violin.ogg”)'},
 };
 // a primeira faixa de cada lista é a "música do mundo"; depois ela segue tocando as outras
 // Para pôr mais músicas: baixe uma gravação livre, converta para mp3 em musica/, acrescente em FAIXAS e nas listas.
