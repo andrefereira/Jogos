@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Proposia — No Mundo da Lógica</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- TELA INICIAL -->
+  <section id="tela-inicio" class="tela">
+    <div class="selo">No Mundo da Lógica</div>
+    <h1 class="titulo">Bem-vindo a <span>Proposia</span></h1>
+    <p class="sub">Atravesse 4 mundos, resolva missões, ganhe <b>Verdades</b> e domine as 34 habilidades da lógica.</p>
+    <div class="cartao">
+      <label for="nome">Como você se chama?</label>
+      <input id="nome" maxlength="24" autocomplete="off" placeholder="Seu nome">
+      <label for="turma">Turma (opcional)</label>
+      <input id="turma" maxlength="24" autocomplete="off" placeholder="Ex.: 6º ano A">
+      <button id="btn-comecar" class="btn ouro">▶ Começar</button>
+    </div>
+    <div id="continuar-box" class="cartao" hidden>
+      <p>Você já tem uma jornada salva como <b id="nome-salvo"></b>.</p>
+      <button id="btn-continuar" class="btn ouro">▶ Continuar</button>
+    </div>
+    <a class="link-volta" href="../index.html">← Voltar às lições</a>
+  </section>
+
+  <!-- MAPA -->
+  <section id="tela-mapa" class="tela">
+    <header class="hud">
+      <div class="avatar" id="hud-avatar"></div>
+      <div class="hud-nome"><b id="hud-nome"></b><small id="hud-turma"></small></div>
+      <div class="hud-num" title="Experiência"><span>⭐</span><b id="hud-xp">0</b><small>XP</small></div>
+      <div class="hud-num" title="Verdades"><span class="moeda">V</span><b id="hud-moedas">0</b></div>
+    </header>
+
+    <div id="missao-dia" class="cartao destaque"></div>
+
+    <nav class="abas" id="abas-mundos"></nav>
+    <div id="mundo-info" class="mundo-info"></div>
+    <ol id="lista-lugares" class="lugares"></ol>
+
+    <footer class="rodape">
+      <button class="btn claro" id="btn-loja">🛍️ Loja</button>
+      <button class="btn claro" id="btn-perfil">👤 Meu progresso</button>
+      <a class="btn claro" href="../index.html">📚 Lições</a>
+    </footer>
+  </section>
+
+  <!-- MISSÃO -->
+  <section id="tela-missao" class="tela">
+    <header class="barra-missao">
+      <button class="btn-x" id="btn-sair-missao" aria-label="Sair da missão">✕</button>
+      <div class="pontos" id="pontos"></div>
+      <div class="hud-num"><span class="moeda">V</span><b id="m-moedas">0</b></div>
+    </header>
+    <div class="missao-topo">
+      <small id="m-lugar"></small>
+      <h2 id="m-hab"></h2>
+      <span id="m-tag" class="tag" hidden></span>
+    </div>
+    <div class="cartao questao">
+      <p id="q-texto" class="q-texto"></p>
+      <div id="q-resposta"></div>
+      <div id="q-dica" class="dica" hidden></div>
+      <div id="q-feedback" class="feedback" hidden></div>
+    </div>
+    <div class="acoes">
+      <button class="btn claro" id="btn-dica">💡 Pedir dica</button>
+      <button class="btn ouro" id="btn-confirmar" disabled>Confirmar</button>
+      <button class="btn ouro" id="btn-proxima" hidden>Próxima ▶</button>
+    </div>
+    <div id="sair-confirma" class="cartao aviso" hidden>
+      <p>Sair agora? O que você já respondeu fica valendo, mas a missão não conta como concluída.</p>
+      <div class="linha">
+        <button class="btn claro" id="btn-sair-nao">Continuar a missão</button>
+        <button class="btn vermelho" id="btn-sair-sim">Sair</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- RESULTADO -->
+  <section id="tela-resultado" class="tela">
+    <div class="cartao centro">
+      <div class="grande" id="r-emoji"></div>
+      <h2 id="r-titulo"></h2>
+      <p id="r-placar" class="placar"></p>
+      <div class="r-lista" id="r-lista"></div>
+      <div id="r-estudo" class="aviso" hidden></div>
+      <div id="r-novos" class="novos" hidden></div>
+    </div>
+    <div class="acoes">
+      <button class="btn claro" id="btn-repetir">🔁 Outra missão aqui</button>
+      <button class="btn ouro" id="btn-voltar-mapa">🗺️ Voltar ao mapa</button>
+    </div>
+  </section>
+
+  <!-- LOJA -->
+  <section id="tela-loja" class="tela">
+    <header class="barra-missao">
+      <button class="btn-x" id="btn-sair-loja" aria-label="Voltar">←</button>
+      <h2 class="loja-titulo" id="loja-nome">Loja</h2>
+      <div class="hud-num"><span class="moeda">V</span><b id="l-moedas">0</b></div>
+    </header>
+    <div class="cartao centro">
+      <div class="avatar grande-av" id="loja-avatar"></div>
+      <p class="sub" id="loja-dono"></p>
+    </div>
+    <div id="loja-itens" class="loja-itens"></div>
+    <p class="nota">Comprar gasta Verdades, mas nunca tira o seu XP.</p>
+  </section>
+
+  <!-- PERFIL -->
+  <section id="tela-perfil" class="tela">
+    <header class="barra-missao">
+      <button class="btn-x" id="btn-sair-perfil" aria-label="Voltar">←</button>
+      <h2 class="loja-titulo">Meu progresso</h2>
+      <span></span>
+    </header>
+    <div class="cartao" id="perfil-resumo"></div>
+    <div id="perfil-mundos"></div>
+    <div class="cartao aviso">
+      <p>Quer começar do zero ou passar o jogo para outro aluno?</p>
+      <button class="btn vermelho" id="btn-apagar">Apagar meu progresso</button>
+      <div id="apagar-confirma" hidden>
+        <p><b>Tem certeza?</b> Todo o progresso deste aparelho será apagado.</p>
+        <div class="linha">
+          <button class="btn claro" id="btn-apagar-nao">Não</button>
+          <button class="btn vermelho" id="btn-apagar-sim">Sim, apagar</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div id="toast" class="toast" hidden></div>
+</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
