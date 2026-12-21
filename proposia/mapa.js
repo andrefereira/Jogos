@@ -54,6 +54,26 @@ function desenharTerreno(m) {
       if (k === T.AGUA && i === 0) { g.strokeStyle = 'rgba(255,255,255,.45)'; g.lineWidth = 2; g.beginPath(); g.arc(ax, ay, 6, Math.PI * 1.1, Math.PI * 1.9); g.stroke(); }
     }
   }
+  // 3b) relevo suave: colina dourada iluminada e vale mais fundo
+  relevo(g, m, T.DOURADO, [[0, 'rgba(255,250,215,.55)'], [.55, 'rgba(255,250,215,0)'], [1, 'rgba(120,80,0,.32)']]);
+  relevo(g, m, T.VALE, [[0, 'rgba(20,30,50,.30)'], [.7, 'rgba(20,30,50,.08)'], [1, 'rgba(255,255,255,.06)']]);
+  relevo(g, m, T.FLORES, [[0, 'rgba(255,255,230,.25)'], [1, 'rgba(0,60,20,.18)']]);
+  // 3c) água: mais escura longe da margem, barranco de terra e espuma na margem de cima
+  const dist = distanciaDaMargem(m);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const d = dist[y][x]; if (d < 2) continue;
+    g.fillStyle = `rgba(0,60,130,${Math.min(.32, (d - 1) * .1)})`; g.beginPath(); g.arc(x * Q + Q / 2, y * Q + Q / 2, Q * .72, 0, 7); g.fill();
+  }
+  const agua = (x, y) => t(x, y) === T.AGUA || t(x, y) === T.PONTE;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if (!agua(x, y) || agua(x, y - 1) || y === 0 || t(x, y - 1) === T.AREIA) continue;
+    const px = x * Q, py = y * Q, b = Q * .2;
+    // a margem faz sombra na água: a água fica mais baixa que o chão
+    const gr = g.createLinearGradient(0, py, 0, py + Q * .5); gr.addColorStop(0, 'rgba(10,40,70,0)'); gr.addColorStop(.25, 'rgba(10,40,70,.3)'); gr.addColorStop(1, 'rgba(10,40,70,0)');
+    g.fillStyle = gr; g.fillRect(px, py, Q, Q * .5);
+    g.strokeStyle = 'rgba(255,255,255,.45)'; g.lineWidth = 2; g.beginPath();
+    g.moveTo(px, py + b + 6); g.quadraticCurveTo(px + Q / 4, py + b + 3, px + Q / 2, py + b + 6); g.quadraticCurveTo(px + Q * .75, py + b + 9, px + Q, py + b + 6); g.stroke();
+  }
   // 4) estradas: faixas arredondadas que ligam os quadradinhos de caminho
   const ehCaminho = (x, y) => [T.CAMINHO, T.PONTE, T.PRACA].includes(t(x, y));
   for (const [cor, larg] of [['#d8c59a', 0.78], ['#f3e8cc', 0.62]]) {
@@ -78,44 +98,130 @@ function desenharTerreno(m) {
     if (vert) { g.fillRect(px + 4, py, Q - 8, Q); g.fillStyle = '#b5824a'; for (let i = 0; i < 4; i++) g.fillRect(px + 6, py + i * 10 + 1, Q - 12, 7); g.fillStyle = '#00643c'; g.fillRect(px + 2, py, 4, Q); g.fillRect(px + Q - 6, py, 4, Q); }
     else { g.fillRect(px, py + 4, Q, Q - 8); g.fillStyle = '#b5824a'; for (let i = 0; i < 4; i++) g.fillRect(px + i * 10 + 1, py + 6, 7, Q - 12); g.fillStyle = '#00643c'; g.fillRect(px, py + 2, Q, 4); g.fillRect(px, py + Q - 6, Q, 4); }
   }
-  // 6) morros e árvores, de cima para baixo (os de baixo ficam na frente)
+  // 6) morros com altura: sombra para a direita, barranco na frente e topo elevado
+  const ALT = Q * .55;
+  const ehMorro = (x, y) => t(x, y) === T.MORRO;
+  g.fillStyle = 'rgba(10,40,20,.28)';
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (ehMorro(x, y) && !ehMorro(x + 1, y)) {
+    const px = x * Q + Q, py = y * Q;
+    g.beginPath(); g.moveTo(px, py - ALT + 4); g.lineTo(px + ALT * .7, py + 2); g.lineTo(px + ALT * .7, py + Q + 6); g.lineTo(px, py + Q); g.fill();
+  }
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const k = m.g[y][x], cx = x * Q + Q / 2, cy = y * Q + Q / 2;
-    if (k === T.MORRO) {
-      const v = m.variacao[y][x];
-      g.fillStyle = 'rgba(0,60,30,.25)'; g.beginPath(); g.ellipse(cx, cy + Q * .35, Q * .8, Q * .3, 0, 0, 7); g.fill();
-      g.fillStyle = v < .5 ? '#2f7a48' : '#3d8a52'; g.beginPath(); g.ellipse(cx, cy, Q * .82, Q * .7, 0, Math.PI, 0); g.lineTo(cx + Q * .82, cy + Q * .3); g.lineTo(cx - Q * .82, cy + Q * .3); g.fill();
-      g.fillStyle = 'rgba(255,255,220,.22)'; g.beginPath(); g.ellipse(cx - Q * .25, cy - Q * .2, Q * .3, Q * .25, -.5, 0, 7); g.fill();
+    if (!ehMorro(x, y)) continue;
+    const px = x * Q, py = y * Q, v = m.variacao[y][x];
+    if (!ehMorro(x, y + 1)) { // barranco virado para quem olha
+      const gr = g.createLinearGradient(0, py + Q - ALT, 0, py + Q);
+      gr.addColorStop(0, '#5b7a3e'); gr.addColorStop(.25, '#7a6238'); gr.addColorStop(1, '#4a3a22');
+      g.fillStyle = gr; g.fillRect(px - 1, py + Q - ALT, Q + 2, ALT);
+      g.strokeStyle = 'rgba(40,25,10,.35)'; g.lineWidth = 1.5;
+      for (let i = 0; i < 2; i++) { const yy = py + Q - ALT * (.25 + i * .35) + v * 4; g.beginPath(); g.moveTo(px + 4 + v * 8, yy); g.lineTo(px + Q * .6 + v * 6, yy + 2); g.stroke(); }
     }
-    if (k === T.PEDRA) {
-      g.fillStyle = '#8c8577'; g.beginPath(); g.ellipse(cx, cy + 4, Q * .45, Q * .35, 0, 0, 7); g.fill();
-      g.fillStyle = '#b9b1a1'; g.beginPath(); g.ellipse(cx - 4, cy, Q * .25, Q * .18, 0, 0, 7); g.fill();
+    g.fillStyle = '#4f9a5a'; g.fillRect(px - 1, py - ALT, Q + 2, Q);
+    if (!ehMorro(x, y - 1)) { g.fillStyle = 'rgba(255,255,220,.25)'; g.fillRect(px - 1, py - ALT, Q + 2, 4); }
+    if (!ehMorro(x - 1, y)) { g.fillStyle = 'rgba(255,255,220,.18)'; g.fillRect(px - 1, py - ALT, 4, Q); }
+    if (!ehMorro(x + 1, y)) { g.fillStyle = 'rgba(0,40,20,.25)'; g.fillRect(px + Q - 4, py - ALT, 5, Q); }
+  }
+  // mata fechada em cima dos morros (copas sobrepostas, sem padrão de grade)
+  const rr = makeRng('morro' + m.w);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (ehMorro(x, y)) {
+    for (let i = 0; i < 2; i++) {
+      const cx = x * Q + rr() * Q, cy = y * Q - ALT + rr() * Q * .9 + 4;
+      copa(g, cx, cy, Q * (.32 + rr() * .2), rr() < .5 ? ['#2a6e40', '#63b06a'] : ['#33784a', '#7cc27a']);
     }
-    if (k === T.ARVORE) arvore(g, cx, cy, vizinhoDe(m, x, y, T.VALE) || m.g[y][x] === T.VALE, m.variacao[y][x], m.w);
+  }
+  // pedras com volume
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (t(x, y) === T.PEDRA) {
+    const cx = x * Q + Q / 2, cy = y * Q + Q / 2;
+    g.fillStyle = 'rgba(20,20,10,.25)'; g.beginPath(); g.ellipse(cx + 6, cy + 10, Q * .45, Q * .2, 0, 0, 7); g.fill();
+    const gr = g.createRadialGradient(cx - 6, cy - 6, 2, cx, cy, Q * .5); gr.addColorStop(0, '#d6cfbf'); gr.addColorStop(1, '#7d7669');
+    g.fillStyle = gr; g.beginPath(); g.ellipse(cx, cy + 2, Q * .45, Q * .38, 0, 0, 7); g.fill();
   }
   // 7) moldura de folhas, como no mapa da apostila
   g.strokeStyle = '#00643c'; g.lineWidth = 6; g.strokeRect(3, 3, W * Q - 6, H * Q - 6);
   return c;
 }
 function vizinhoDe(m, x, y, k) { for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const yy = y + dy, xx = x + dx; if (yy >= 0 && yy < H && xx >= 0 && xx < W && m.g[yy][xx] === k) return true; } return false; }
-function arvore(g, cx, cy, triste, v, w) {
-  g.fillStyle = 'rgba(0,40,20,.25)'; g.beginPath(); g.ellipse(cx, cy + Q * .38, Q * .42, Q * .14, 0, 0, 7); g.fill();
-  g.fillStyle = '#6b4a2a'; g.fillRect(cx - 3, cy + 2, 6, Q * .36);
+function copa(g, cx, cy, r, [escura, clara]) {
+  const gr = g.createRadialGradient(cx - r * .4, cy - r * .5, r * .1, cx, cy, r * 1.05);
+  gr.addColorStop(0, clara); gr.addColorStop(1, escura);
+  g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill();
+}
+export function arvore(g, cx, cy, triste, v, w) {
+  // sombra projetada para baixo e para a direita (o sol vem do alto, à esquerda)
+  g.fillStyle = 'rgba(10,40,20,.28)'; g.beginPath(); g.ellipse(cx + 9, cy + Q * .38, Q * .48, Q * .16, .15, 0, 7); g.fill();
+  const tronco = g.createLinearGradient(cx - 4, 0, cx + 4, 0); tronco.addColorStop(0, '#8a6038'); tronco.addColorStop(1, '#4e341c');
+  g.fillStyle = tronco; g.fillRect(cx - 4, cy - 2, 8, Q * .42);
   if (triste) {
     g.strokeStyle = '#4a4440'; g.lineWidth = 3; g.beginPath();
-    g.moveTo(cx, cy + 6); g.lineTo(cx, cy - Q * .45); g.moveTo(cx, cy - 4); g.lineTo(cx - 10, cy - 14); g.moveTo(cx, cy - 10); g.lineTo(cx + 11, cy - 20); g.stroke();
+    g.moveTo(cx, cy + 6); g.lineTo(cx, cy - Q * .55); g.moveTo(cx, cy - 6); g.lineTo(cx - 11, cy - 18); g.moveTo(cx, cy - 14); g.lineTo(cx + 12, cy - 26); g.stroke();
     return;
   }
-  const verde = w === 2 && v < .4 ? ['#c99a2e', '#e0b84a'] : v < .5 ? ['#2f7a48', '#4f9a5c'] : ['#3b8a4a', '#62a866'];
-  g.fillStyle = verde[0]; g.beginPath(); g.arc(cx, cy - 6, Q * .38, 0, 7); g.fill();
-  g.fillStyle = verde[1]; g.beginPath(); g.arc(cx - 5, cy - 11, Q * .22, 0, 7); g.fill();
+  const cores = w === 2 && v < .4 ? ['#a8791e', '#f0cc66'] : v < .5 ? ['#245f38', '#6fbf72'] : ['#2f7040', '#86c97a'];
+  copa(g, cx + 3, cy - 10, Q * .36, cores);
+  copa(g, cx - 7, cy - 16, Q * .3, cores);
+  copa(g, cx + 5, cy - 24, Q * .24, cores);
 }
+function relevo(g, m, tipo, paradas) {
+  let x0 = W, y0 = H, x1 = -1, y1 = -1;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (m.g[y][x] === tipo) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+  if (x1 < 0) return;
+  g.save(); g.beginPath();
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (m.g[y][x] === tipo) { g.moveTo(x * Q + Q / 2 + Q * .74, y * Q + Q / 2); g.arc(x * Q + Q / 2, y * Q + Q / 2, Q * .74, 0, 7); }
+  g.clip();
+  const cx = (x0 + x1 + 1) / 2 * Q, cy = (y0 + y1 + 1) / 2 * Q, r = Math.max(x1 - x0, y1 - y0) * Q * .6 + Q;
+  const gr = g.createRadialGradient(cx - r * .3, cy - r * .35, 0, cx, cy, r);
+  for (const [p, c] of paradas) gr.addColorStop(p, c);
+  g.fillStyle = gr; g.fillRect((x0 - 1) * Q, (y0 - 1) * Q, (x1 - x0 + 3) * Q, (y1 - y0 + 3) * Q);
+  g.restore();
+}
+function distanciaDaMargem(m) {
+  const d = Array.from({length: H}, () => Array(W).fill(0)); const q = [];
+  const agua = (x, y) => m.g[y][x] === T.AGUA || m.g[y][x] === T.PONTE;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (agua(x, y)) {
+    if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => { const xx = x + dx, yy = y + dy; return xx >= 0 && yy >= 0 && xx < W && yy < H && !agua(xx, yy); })) { d[y][x] = 1; q.push([x, y]); }
+  }
+  while (q.length) {
+    const [x, y] = q.shift();
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < W && yy < H && agua(xx, yy) && !d[yy][xx]) { d[yy][xx] = d[y][x] + 1; q.push([xx, yy]); } }
+  }
+  return d;
+}
+function escurecer(hex, f) {
+  const n = parseInt(hex.slice(1), 16); const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(v => Math.round(v * (1 - f)));
+  return `rgb(${c[0]},${c[1]},${c[2]})`;
+}
+const FUNDO = 10; // profundidade dos prédios (desenhada para cima e para a direita)
 
 // ---------- prédios ----------
-function telhado(g, x, y, w, h, cor) { g.fillStyle = cor; g.beginPath(); g.moveTo(x - 6, y + h); g.lineTo(x + w / 2, y); g.lineTo(x + w + 6, y + h); g.closePath(); g.fill(); g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 2; g.stroke(); }
+function telhado(g, x, y, w, h, cor) {
+  const D = FUNDO;
+  // lado de trás (sombreado), visto um pouco de lado
+  g.fillStyle = escurecer(cor, .35); g.beginPath();
+  g.moveTo(x + w / 2, y); g.lineTo(x + w / 2 + D, y - D * .8); g.lineTo(x + w + 6 + D, y + h - D * .8); g.lineTo(x + w + 6, y + h); g.closePath(); g.fill();
+  // frente (iluminada à esquerda, mais escura à direita)
+  const gr = g.createLinearGradient(x, 0, x + w, 0); gr.addColorStop(0, cor); gr.addColorStop(1, escurecer(cor, .15));
+  g.fillStyle = gr; g.beginPath(); g.moveTo(x - 6, y + h); g.lineTo(x + w / 2, y); g.lineTo(x + w + 6, y + h); g.closePath(); g.fill();
+  g.strokeStyle = 'rgba(0,0,0,.28)'; g.lineWidth = 2; g.stroke();
+  g.strokeStyle = 'rgba(255,255,255,.25)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x - 4, y + h - 3); g.lineTo(x + w / 2, y + 3); g.stroke();
+}
+// parede da frente + parede do lado direito (dá a ideia de caixa em 3D)
+function caixa(g, x, topo, w, base, cor) {
+  const D = FUNDO;
+  g.fillStyle = escurecer(cor, .3); g.beginPath();
+  g.moveTo(x + w, topo); g.lineTo(x + w + D, topo - D * .8); g.lineTo(x + w + D, base - D * .8); g.lineTo(x + w, base); g.closePath(); g.fill();
+  const gr = g.createLinearGradient(0, topo, 0, base); gr.addColorStop(0, cor); gr.addColorStop(1, escurecer(cor, .12));
+  g.fillStyle = gr; g.fillRect(x, topo, w, base - topo);
+  g.strokeStyle = 'rgba(80,50,20,.45)'; g.lineWidth = 2; g.strokeRect(x, topo, w, base - topo);
+  g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(x, base - 5, w, 5);
+}
 function porta(g, cx, by, cor = '#7a4f28') { g.fillStyle = cor; g.beginPath(); g.moveTo(cx - 8, by); g.lineTo(cx - 8, by - 18); g.arc(cx, by - 18, 8, Math.PI, 0); g.lineTo(cx + 8, by); g.fill(); }
 function janela(g, x, y) { g.fillStyle = '#cfe6f5'; g.fillRect(x, y, 11, 11); g.strokeStyle = '#7a4f28'; g.lineWidth = 2; g.strokeRect(x, y, 11, 11); g.beginPath(); g.moveTo(x + 5.5, y); g.lineTo(x + 5.5, y + 11); g.stroke(); }
-function sombra(g, x, y, w) { g.fillStyle = 'rgba(0,30,10,.22)'; g.beginPath(); g.ellipse(x + w / 2, y, w / 2 + 6, 8, 0, 0, 7); g.fill(); }
+function sombra(g, x, y, w, alt = Q) { // sombra projetada para baixo e para a direita
+  const S = 10 + alt * .18;
+  g.fillStyle = 'rgba(10,35,15,.2)'; g.beginPath();
+  g.moveTo(x + 2, y); g.lineTo(x + w, y - alt * .6); g.lineTo(x + w + S, y - alt * .6 + S * .45); g.lineTo(x + w + S, y + S * .45); g.lineTo(x + 2 + S * .6, y + S * .45); g.closePath(); g.fill();
+  g.fillStyle = 'rgba(10,35,15,.18)'; g.beginPath(); g.ellipse(x + w / 2, y, w / 2 + 4, 5, 0, 0, 7); g.fill();
+}
 function emoji(g, txt, x, y, tam) { g.font = `${tam}px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#00468c'; g.fillText(txt, x, y); }
 
 function desenharObjeto(g, o, tempo, info) {
@@ -125,10 +231,9 @@ function desenharObjeto(g, o, tempo, info) {
   if (fechado) g.globalAlpha = 0.82;
   switch (o.estilo) {
     case 'casa': case 'escola': {
-      sombra(g, x, by, w);
+      sombra(g, x, by, w, h * 1.1);
       const wall = o.estilo === 'escola' ? '#f5efe0' : (o.cor || '#f5e6c8');
-      g.fillStyle = wall; g.fillRect(x + 2, y + h * .35, w - 4, h * .65);
-      g.strokeStyle = 'rgba(80,50,20,.45)'; g.lineWidth = 2; g.strokeRect(x + 2, y + h * .35, w - 4, h * .65);
+      caixa(g, x + 2, y + h * .35, w - 4, by, wall);
       telhado(g, x, y - h * .25, w, h * .6, o.estilo === 'escola' ? '#961e1e' : (o.telhado || '#961e1e'));
       porta(g, cx, by);
       if (w >= 3 * Q - 1) { janela(g, x + 10, y + h * .5); janela(g, x + w - 21, y + h * .5); }
@@ -140,7 +245,7 @@ function desenharObjeto(g, o, tempo, info) {
     }
     case 'cabine': {
       sombra(g, x, by, w);
-      g.fillStyle = '#b5824a'; g.fillRect(x + 4, y + 10, w - 8, h - 10); g.fillStyle = '#8a5a2b'; g.fillRect(x, y + 2, w, 12);
+      caixa(g, x + 4, y + 10, w - 8, by, '#b5824a'); caixa(g, x, y + 2, w, y + 14, '#8a5a2b');
       g.fillStyle = '#f5efe0'; g.fillRect(x + 10, y + 22, w - 20, 18);
       g.fillStyle = '#00643c'; g.font = 'bold 9px sans-serif'; g.textAlign = 'center'; g.fillText('IMIGRAÇÃO', cx, y + 9);
       g.fillStyle = '#961e1e'; g.fillRect(x + w, by - 14, 30, 5); g.fillStyle = '#fff'; for (let i = 0; i < 3; i++) g.fillRect(x + w + 4 + i * 10, by - 14, 5, 5);
@@ -149,7 +254,7 @@ function desenharObjeto(g, o, tempo, info) {
     case 'espelho': {
       if (o.grande) {
         sombra(g, x, by, w);
-        g.fillStyle = '#e8dcc0'; g.fillRect(x + 2, y + h * .3, w - 4, h * .7); telhado(g, x, y - h * .2, w, h * .5, '#00468c'); porta(g, cx, by);
+        caixa(g, x + 2, y + h * .3, w - 4, by, '#e8dcc0'); telhado(g, x, y - h * .2, w, h * .5, '#00468c'); porta(g, cx, by);
         espelhoDesenho(g, x + 14, y + h * .4, 16, h * .5, tempo); espelhoDesenho(g, x + w - 30, y + h * .4, 16, h * .5, tempo);
       } else {
         sombra(g, x - Q * .2, by, w + Q * .4);
@@ -159,7 +264,7 @@ function desenharObjeto(g, o, tempo, info) {
     }
     case 'barraca': {
       sombra(g, x, by, w);
-      g.fillStyle = '#c49a5c'; g.fillRect(x + 6, y + h * .5, w - 12, h * .5);
+      caixa(g, x + 6, y + h * .5, w - 12, by, '#c49a5c');
       g.fillStyle = '#8a5a2b'; g.fillRect(x + 6, y + 4, 4, h * .5); g.fillRect(x + w - 10, y + 4, 4, h * .5);
       for (let i = 0; i < 6; i++) { g.fillStyle = i % 2 ? '#f5efe0' : '#961e1e'; g.fillRect(x + i * w / 6, y, w / 6 + .5, 14); }
       g.fillStyle = '#961e1e'; for (let i = 0; i < 6; i++) { g.beginPath(); g.arc(x + i * w / 6 + w / 12, y + 14, w / 12, 0, Math.PI); g.fill(); }
@@ -170,7 +275,7 @@ function desenharObjeto(g, o, tempo, info) {
       g.fillStyle = 'rgba(255,255,255,.85)';
       for (const [dx, dy, r] of [[-10, 8, 20], [w + 10, 10, 18], [w / 2, -26, 24], [w * .2, -14, 16], [w * .8, -12, 18]]) { g.beginPath(); g.arc(x + dx, y + dy, r, 0, 7); g.fill(); }
       sombra(g, x, by, w);
-      g.fillStyle = '#f5efe0'; g.fillRect(x + 4, y + h * .3, w - 8, h * .7);
+      caixa(g, x + 4, y + h * .3, w - 8, by, '#f5efe0');
       g.fillStyle = '#e0d4b4'; for (let i = 0; i < 5; i++) g.fillRect(x + 10 + i * (w - 28) / 4, y + h * .32, 7, h * .66);
       telhado(g, x, y - h * .15, w, h * .45, '#00468c');
       porta(g, cx, by, '#00468c');
@@ -178,9 +283,9 @@ function desenharObjeto(g, o, tempo, info) {
       break;
     }
     case 'palacio': {
-      sombra(g, x, by, w);
-      g.fillStyle = '#f2e7cf'; g.fillRect(x + 8, y + h * .25, w - 16, h * .75);
-      for (const tx of [x, x + w - 22]) { g.fillStyle = '#e8dcc0'; g.fillRect(tx, y + h * .05, 22, h * .95); g.fillStyle = '#00468c'; g.beginPath(); g.moveTo(tx - 3, y + h * .05); g.lineTo(tx + 11, y - h * .25); g.lineTo(tx + 25, y + h * .05); g.fill(); g.fillStyle = '#b48200'; g.fillRect(tx + 10, y - h * .25 - 14, 2, 14); g.fillStyle = '#f5d33b'; g.fillRect(tx + 12, y - h * .25 - 14, 12, 8); }
+      sombra(g, x, by, w, h * 1.3);
+      caixa(g, x + 8, y + h * .25, w - 16, by, '#f2e7cf');
+      for (const tx of [x, x + w - 22]) { caixa(g, tx, y + h * .05, 22, by, '#e8dcc0'); g.fillStyle = '#00468c'; g.beginPath(); g.moveTo(tx - 3, y + h * .05); g.lineTo(tx + 11, y - h * .25); g.lineTo(tx + 25, y + h * .05); g.fill(); g.fillStyle = '#b48200'; g.fillRect(tx + 10, y - h * .25 - 14, 2, 14); g.fillStyle = '#f5d33b'; g.fillRect(tx + 12, y - h * .25 - 14, 12, 8); }
       telhado(g, x + 14, y - h * .1, w - 28, h * .38, '#00468c');
       porta(g, cx, by, '#b48200'); janela(g, x + 30, y + h * .45); janela(g, x + w - 41, y + h * .45);
       break;
@@ -203,8 +308,8 @@ function desenharObjeto(g, o, tempo, info) {
       break;
     }
     case 'torre': {
-      sombra(g, x, by, w);
-      g.fillStyle = '#e8dcc0'; g.fillRect(x + 6, y - h * .2, w - 12, h * 1.2);
+      sombra(g, x, by, w, h * 1.3);
+      caixa(g, x + 6, y - h * .2, w - 12, by, '#e8dcc0');
       g.strokeStyle = 'rgba(80,50,20,.35)'; g.lineWidth = 1; for (let i = 0; i < 6; i++) { g.beginPath(); g.moveTo(x + 6, y + i * h / 5); g.lineTo(x + w - 6, y + i * h / 5); g.stroke(); }
       g.fillStyle = '#00643c'; g.beginPath(); g.moveTo(x, y - h * .2); g.lineTo(cx, y - h * .7); g.lineTo(x + w, y - h * .2); g.fill();
       porta(g, cx, by); janela(g, cx - 5, y + h * .1);
@@ -214,7 +319,7 @@ function desenharObjeto(g, o, tempo, info) {
       const n = 3, cw = w / n;
       for (let i = 0; i < n; i++) {
         const hx = x + i * cw; sombra(g, hx, by, cw - 4);
-        g.fillStyle = ['#f5e6c8', '#e6eef6', '#f3dcc8'][i]; g.fillRect(hx + 4, y + h * .35, cw - 8, h * .65);
+        caixa(g, hx + 4, y + h * .35, cw - 8, by, ['#f5e6c8', '#e6eef6', '#f3dcc8'][i]);
         telhado(g, hx + 4, y - h * .05, cw - 8, h * .42, ['#961e1e', '#00468c', '#00643c'][i]);
         janela(g, hx + cw / 2 - 5, y + h * .5);
         g.fillStyle = '#7a4f28'; g.font = 'bold 11px serif'; g.textAlign = 'center'; g.fillText(['(', ' ', ')'][i], hx + cw / 2, y + h * .2);
@@ -233,7 +338,7 @@ function desenharObjeto(g, o, tempo, info) {
     }
     case 'galpao': {
       sombra(g, x, by, w);
-      g.fillStyle = '#b5824a'; g.fillRect(x + 2, y + h * .2, w - 4, h * .8);
+      caixa(g, x + 2, y + h * .2, w - 4, by, '#b5824a');
       g.strokeStyle = 'rgba(80,50,20,.5)'; g.lineWidth = 2; for (let i = 1; i < 6; i++) { g.beginPath(); g.moveTo(x + i * w / 6, y + h * .2); g.lineTo(x + i * w / 6, by); g.stroke(); }
       g.fillStyle = '#7a4f28'; g.fillRect(x - 4, y + h * .1, w + 8, 12);
       g.fillStyle = '#5a3a1a'; g.fillRect(cx - 16, by - 30, 32, 30);
@@ -292,8 +397,13 @@ export function criarMapa(canvas, cb) {
   let npcs = [], balao = null, perto = null, marcador = null, salvoEm = 0;
   const companheiroRastro = [];
 
+  let arvores = [], nuvens = [], vinheta = null;
   function carregar(w, pos) {
     mundo = w; mapa = montar(w); terreno = desenharTerreno(mapa);
+    arvores = [];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (mapa.g[y][x] === T.ARVORE)
+      arvores.push({x, y, tipo: vizinhoDe(mapa, x, y, T.VALE) ? 't' : (w === 2 && mapa.variacao[y][x] < .4) ? 'o' : mapa.variacao[y][x] < .5 ? 'a' : 'b'});
+    nuvens = Array.from({length: 7}, (_, i) => ({x: (i * 0.37 % 1) * W * Q, y: ((i * 0.61) % 1) * H * Q, r: 50 + (i * 37) % 40, v: 8 + (i * 5) % 9}));
     const [sx, sy] = pos && mapa.livre(Math.floor(pos.x), Math.floor(pos.y)) ? [pos.x, pos.y] : [mapa.chegada[0] + .5, mapa.chegada[1] + .5];
     p.x = sx; p.y = sy; rotaAtual = null; alvo = null; balao = null; companheiroRastro.length = 0;
     criarGente(); centrar(true); perto = null; cb.perto && cb.perto(null); atualizarPerto();
@@ -399,6 +509,8 @@ export function criarMapa(canvas, cb) {
     for (const o of mapa.objs) itens.push({y: o.y + o.h, f: () => desenharObjeto(ctx, o, tempo, cb.info(o))});
     for (const n of npcs) itens.push({y: n.y, f: () => boneco(n.img, n.x, n.y, n.tipo === 'criatura' ? .95 : 1.55, n.dir || 1, (n.vx || n.vy) ? tempo * 8 : 0)});
     itens.push({y: p.y, f: () => desenharJogador()});
+    const x0 = cam.x / Q - 2, x1 = (cam.x + vw / escala) / Q + 2, y0 = cam.y / Q - 1, y1 = (cam.y + vh / escala) / Q + 3;
+    for (const a of arvores) if (a.x > x0 && a.x < x1 && a.y > y0 && a.y < y1) itens.push({y: a.y + .8, f: () => desenharArvore(a)});
     itens.sort((a, b) => a.y - b.y).forEach(i => i.f());
     // marcador da missão do dia
     if (marcador) { const o = marcador; const cx = (o.x + o.w / 2) * Q, ty = o.y * Q - 64 + Math.sin(tempo * 4) * 5; ctx.fillStyle = '#ffd700'; ctx.strokeStyle = '#961e1e'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(cx - 10, ty); ctx.lineTo(cx + 10, ty); ctx.lineTo(cx, ty + 14); ctx.closePath(); ctx.fill(); ctx.stroke(); }
@@ -407,15 +519,52 @@ export function criarMapa(canvas, cb) {
       ctx.strokeStyle = 'rgba(255,215,0,.8)'; ctx.lineWidth = 3; ctx.setLineDash([6, 8]); ctx.beginPath(); ctx.moveTo(p.x * Q, p.y * Q);
       for (const [x, y] of rotaAtual) ctx.lineTo(x * Q, y * Q); ctx.stroke(); ctx.setLineDash([]);
     }
+    // nuvens passando, com a sombra delas no chão
+    for (const n of nuvens) {
+      const nx = ((n.x + tempo * n.v) % (W * Q + 300)) - 150, ny = n.y;
+      const partes = [[0, 0, 1], [n.r * .7, 6, .75], [-n.r * .7, 8, .7], [n.r * .2, -n.r * .3, .6]];
+      ctx.fillStyle = 'rgba(0,30,20,.07)'; ctx.beginPath();
+      for (const [dx, dy, k] of partes) { ctx.moveTo(nx + dx + 60 + n.r * k, ny + dy + 90); ctx.ellipse(nx + dx + 60, ny + dy + 90, n.r * k, n.r * k * .5, 0, 0, 7); }
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.2)'; ctx.beginPath();
+      for (const [dx, dy, k] of partes) { ctx.moveTo(nx + dx + n.r * k, ny + dy); ctx.ellipse(nx + dx, ny + dy, n.r * k, n.r * k * .55, 0, 0, 7); }
+      ctx.fill();
+    }
     // nomes dos lugares (por cima de tudo)
     for (const o of mapa.objs) { const info = cb.info(o); etiqueta(ctx, info.nome, (o.x + o.w / 2) * Q, o.y * Q - (o.estilo === 'placa' ? 40 : o.estilo === 'portal' ? 30 : 22) - (['palacio', 'salao', 'torre', 'galpao'].includes(o.estilo) ? 26 : 0), {...info, destaque: marcador === o}); }
     // balão de fala
     if (balao) falar(balao.texto, balao.n.x * Q, balao.n.y * Q - (balao.n.tipo === 'criatura' ? 42 : 66));
+    // luz: canto de cima mais claro, bordas da tela levemente escuras
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (!vinheta || vinheta.w !== vw || vinheta.h !== vh) {
+      const gr = ctx.createRadialGradient(vw * .4, vh * .35, Math.min(vw, vh) * .3, vw / 2, vh / 2, Math.max(vw, vh) * .75);
+      gr.addColorStop(0, 'rgba(255,250,220,.06)'); gr.addColorStop(1, 'rgba(0,25,15,.2)'); vinheta = {w: vw, h: vh, gr};
+    }
+    ctx.fillStyle = vinheta.gr; ctx.fillRect(0, 0, vw, vh);
+  }
+  // árvores ficam na camada com profundidade (o aluno passa por trás delas)
+  const spritesArvore = {};
+  function spriteArvore(tipo) {
+    if (spritesArvore[tipo]) return spritesArvore[tipo];
+    const c = document.createElement('canvas'); c.width = Q * 2 * 2; c.height = Q * 2 * 2;
+    const g = c.getContext('2d'); g.scale(2, 2);
+    arvore(g, Q * .8, Q * 1.25, tipo === 't', tipo === 'a' ? .2 : tipo === 'o' ? .1 : .8, tipo === 'o' ? 2 : 1);
+    return spritesArvore[tipo] = c;
+  }
+  function desenharArvore(a) { ctx.drawImage(spriteArvore(a.tipo), a.x * Q + Q / 2 - Q * .8, a.y * Q + Q / 2 - Q * 1.25, Q * 2, Q * 2); }
+  const silhuetas = {};
+  function silhueta(nome, im) {
+    if (silhuetas[nome]) return silhuetas[nome];
+    const c = document.createElement('canvas'); c.width = Math.max(1, im.width / 2 | 0); c.height = Math.max(1, im.height / 2 | 0);
+    const g = c.getContext('2d'); g.drawImage(im, 0, 0, c.width, c.height); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#062a14'; g.fillRect(0, 0, c.width, c.height);
+    return silhuetas[nome] = c;
   }
   function boneco(nome, x, y, alt, dir, anda) {
     const im = imagem(nome); if (!pronta(im)) return;
     const h = alt * Q, w = im.width / im.height * h, bob = anda ? Math.abs(Math.sin(anda)) * 3 : 0;
-    ctx.fillStyle = 'rgba(0,30,10,.25)'; ctx.beginPath(); ctx.ellipse(x * Q, y * Q + 2, w * .35, 5, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(0,30,10,.22)'; ctx.beginPath(); ctx.ellipse(x * Q + 3, y * Q + 2, w * .38, 5, 0, 0, 7); ctx.fill();
+    ctx.save(); ctx.translate(x * Q + 2, y * Q + 2); ctx.transform(1, 0, -.7, -.28, 0, 0); ctx.globalAlpha = .2;
+    ctx.drawImage(silhueta(nome, im), -w / 2, -h, w, h); ctx.restore();
     ctx.save(); ctx.translate(x * Q, y * Q - bob); if (dir < 0) ctx.scale(-1, 1); ctx.drawImage(im, -w / 2, -h + 4, w, h); ctx.restore();
   }
   function desenharJogador() {
