@@ -1,5 +1,5 @@
 // Cenário onde o aluno anda: desenha o mundo num <canvas>, move o personagem e avisa quando ele chega a uma porta.
-import {montar, rota, T, W, H} from './js/mapas.js';
+import {montar, rota, lugarDoGuia, T, W, H} from './js/mapas.js';
 import {FATOS} from './js/bank.js';
 import {makeRng} from './js/rng.js';
 
@@ -427,6 +427,16 @@ export function criarMapa(canvas, cb) {
     };
     if (mapa.criaturas) { for (let i = 0; i < 4; i++) add(true, mapa.criaturas.feliz); for (let i = 0; i < 4; i++) add(false, mapa.criaturas.triste); }
     else for (let i = 0; i < 6; i++) add(i % 2 === 0, [20, 14, 18, 12]);
+    // um guia na frente de cada lugar, que explica o conceito treinado lá dentro
+    const ocupado = new Set();
+    for (const o of mapa.objs) {
+      if (o.tipo !== 'lugar' || !cb.guia) continue;
+      const gd = cb.guia(o); if (!gd) continue;
+      const c = lugarDoGuia(mapa, o, ocupado); if (!c) continue;
+      const px = o.porta[0];
+      npcs.push({tipo: 'guia', criatura: gd.criatura, feliz: gd.feliz, img: gd.img, nome: gd.nome, obj: o, x: c[0] + .5, y: c[1] + .5, casa: [c[0] + .5, c[1] + .5],
+        dir: c[0] < px ? 1 : -1, t: 9999, fase: r() * 10, pulo: 0, aceno: 0});
+    }
   }
   function makRng() { return makeRng('gente' + mundo + Date.now()); }
 
@@ -493,7 +503,13 @@ export function criarMapa(canvas, cb) {
       if (parado && Math.random() < dt * .2) n.dir = -(n.dir || 1);             // olha para o outro lado
       const dj = Math.hypot(n.x - p.x, n.y - p.y);
       if (n.tipo === 'pessoa' && dj < 2.2 && !n.viu) { n.viu = true; n.aceno = 1.6; n.dir = p.x > n.x ? 1 : -1; } // acena quando o aluno chega perto
+      if (n.tipo === 'guia' && dj < 1.8 && !n.viu) { // o guia chama o aluno para explicar
+        n.viu = true; n.dir = p.x > n.x ? 1 : -1; n.pulo = 1;
+        if (!n.criatura) n.aceno = 1.6;
+        if (cb.saudacao && (!balao || balao.ate < tempo + 1)) balao = {n, texto: cb.saudacao(n.obj), ate: tempo + 4};
+      }
       if (dj > 3.5) n.viu = false;
+      if (n.tipo === 'guia') continue;
       if (n.t <= 0) { n.t = 2 + Math.random() * 4; const a = Math.random() * 7; n.vx = Math.cos(a) * .6; n.vy = Math.sin(a) * .6; if (Math.random() < .4) { n.vx = 0; n.vy = 0; } }
       if (n.vx || n.vy) {
         const nx = n.x + n.vx * dt, ny = n.y + n.vy * dt;
@@ -529,7 +545,20 @@ export function criarMapa(canvas, cb) {
     // coisas em ordem de profundidade
     const itens = [];
     for (const o of mapa.objs) itens.push({y: o.y + o.h, f: () => desenharObjeto(ctx, o, tempo, cb.info(o))});
-    for (const n of npcs) itens.push({y: n.y, f: () => boneco(n.img, n.x, n.y, n.tipo === 'criatura' ? .95 : 1.55, n.dir || 1, {anda: (n.vx || n.vy) ? (tempo + n.fase) * 9 : 0, fase: n.fase, pulo: n.pulo, aceno: n.aceno, criatura: n.tipo === 'criatura', feliz: n.feliz})});
+    for (const n of npcs) {
+      const cri = n.tipo === 'criatura' || n.criatura;
+      itens.push({y: n.y, f: () => {
+        const topo = boneco(n.img, n.x, n.y, cri ? .95 : 1.55, n.dir || 1, {anda: (n.vx || n.vy) ? (tempo + n.fase) * 9 : 0, fase: n.fase, pulo: n.pulo, aceno: n.aceno, criatura: cri, feliz: n.feliz});
+        // guia que ainda não explicou: lâmpada piscando sobre a cabeça
+        if (n.tipo === 'guia' && topo && cb.guiaNovo && cb.guiaNovo(n.obj) && !(balao && balao.n === n)) {
+          const by = topo.y - 12 + Math.sin(tempo * 3 + n.fase) * 3;
+          ctx.fillStyle = '#fffdf6'; ctx.strokeStyle = '#b48200'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(n.x * Q, by, 11, 0, 7); ctx.fill(); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(n.x * Q - 4, by + 9); ctx.lineTo(n.x * Q, by + 16); ctx.lineTo(n.x * Q + 4, by + 9); ctx.fill();
+          emoji(ctx, '💡', n.x * Q, by + 1, 14);
+        }
+      }});
+    }
     desenharPoeira(dtQuadro);
     itens.push({y: p.y, f: () => desenharJogador()});
     const x0 = cam.x / Q - 2, x1 = (cam.x + vw / escala) / Q + 2, y0 = cam.y / Q - 1, y1 = (cam.y + vh / escala) / Q + 3;
@@ -556,7 +585,7 @@ export function criarMapa(canvas, cb) {
     // nomes dos lugares (por cima de tudo)
     for (const o of mapa.objs) { const info = cb.info(o); etiqueta(ctx, info.nome, (o.x + o.w / 2) * Q, o.y * Q - (o.estilo === 'placa' ? 40 : o.estilo === 'portal' ? 30 : 22) - (['palacio', 'salao', 'torre', 'galpao'].includes(o.estilo) ? 26 : 0), {...info, destaque: marcador === o}); }
     // balão de fala
-    if (balao) falar(balao.texto, balao.n.x * Q, balao.n.y * Q - (balao.n.tipo === 'criatura' ? 42 : 66));
+    if (balao) falar(balao.texto, balao.n.x * Q, balao.n.y * Q - (balao.n.tipo === 'criatura' || balao.n.criatura ? 42 : 66));
     // luz: canto de cima mais claro, bordas da tela levemente escuras
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (!vinheta || vinheta.w !== vw || vinheta.h !== vh) {
@@ -697,7 +726,7 @@ export function criarMapa(canvas, cb) {
     // tocou no próprio boneco: pulinho
     if (Math.abs(p.x * Q - wx) < 16 && wy < p.y * Q + 6 && wy > p.y * Q - 1.5 * Q) { if (!p.pulo) p.pulo = 1; return; }
     // tocou numa pessoa ou criatura?
-    for (const n of npcs) if (Math.abs(n.x * Q - wx) < 18 && wy < n.y * Q + 6 && wy > n.y * Q - (n.tipo === 'criatura' ? .95 : 1.55) * Q) { conversar(n); return; }
+    for (const n of npcs) if (Math.abs(n.x * Q - wx) < 18 && wy < n.y * Q + 6 && wy > n.y * Q - (n.tipo === 'criatura' || n.criatura ? .95 : 1.55) * Q - (n.tipo === 'guia' ? 28 : 0)) { conversar(n); return; }
     // tocou num prédio (ou no nome dele)?
     for (const o of mapa.objs) {
       const x0 = o.x * Q - 10, x1 = (o.x + o.w) * Q + 10, y0 = o.y * Q - 60, y1 = (o.y + o.h + 1) * Q;
@@ -709,6 +738,7 @@ export function criarMapa(canvas, cb) {
     if (tx >= 0 && ty >= 0 && tx < W && ty < H && mapa.livre(tx, ty)) irPara(tx, ty);
   });
   function conversar(n) {
+    if (n.tipo === 'guia') { n.pulo = 1; balao = null; cb.explicar && cb.explicar(n.obj); return; }
     let texto;
     if (n.tipo === 'criatura') texto = n.feliz ? `🙂 Eu sou verdadeira: “${n.frase}”` : `🙁 Eu sou falsa: “${n.frase}”`;
     else texto = cb.fala ? cb.fala(n.nome) : 'Olá!';

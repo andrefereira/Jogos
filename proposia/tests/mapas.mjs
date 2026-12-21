@@ -18,5 +18,14 @@ for (const s of SKILLS) {
   if (!vistos.has(s.id)) { falhas++; console.log('✘ habilidade sem lugar no mapa:', s.id); }
   if (!ESCOLA[s.id] || ESCOLA[s.id].length < 300) { falhas++; console.log('✘ aula vazia na escola:', s.id); }
 }
-console.log(falhas ? `${falhas} problema(s).` : 'Mapas e escola ok: 34 lugares alcançáveis e 34 aulas.');
+// cada lugar tem um guia na porta e uma explicação curta
+const {lugarDoGuia} = await import('../js/mapas.js');
+const {EXPLICA} = await import('../js/explicacoes.js');
+let guias = 0;
+for (const w of [1, 2, 3, 4]) {
+  const m = montar(w), ocupado = new Set();
+  for (const o of m.objs.filter(o => o.tipo === 'lugar')) { if (lugarDoGuia(m, o, ocupado)) guias++; else { falhas++; console.log('✘ sem espaço para o guia:', o.skill); } }
+}
+for (const s of SKILLS) { const x = EXPLICA[s.id]; if (!x || !x.fala || !x.regra || !x.ex || !x.ex.length) { falhas++; console.log('✘ explicação faltando:', s.id); } }
+console.log(falhas ? `${falhas} problema(s).` : `Mapas e escola ok: 34 lugares alcançáveis, 34 aulas, ${guias} guias com explicação.`);
 process.exit(falhas ? 1 : 0);

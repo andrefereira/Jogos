@@ -214,3 +214,13 @@ export function rota(mapa, de, para) {
   }
   return null;
 }
+
+// Onde fica o guia de um lugar: ao lado da porta, num quadradinho livre que não seja porta de ninguém.
+export function lugarDoGuia(m, o, ocupado = new Set()) {
+  const portas = new Set(m.objs.map(x => x.porta[0] + ',' + x.porta[1]));
+  const [px, py] = o.porta;
+  const cands = [[px + 1, py], [px - 1, py], [px + 1, py + 1], [px - 1, py + 1], [px, py + 1], [px + 2, py], [px - 2, py]];
+  const c = cands.find(([x, y]) => m.livre(x, y) && !portas.has(x + ',' + y) && !ocupado.has(x + ',' + y));
+  if (c) ocupado.add(c[0] + ',' + c[1]);
+  return c || null;
+}

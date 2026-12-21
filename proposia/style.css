@@ -258,3 +258,22 @@ body.modo-mapa #app { max-width: 980px; }
 .aviso-atualizar .btn { padding: 8px 16px; }
 .aviso-atualizar[hidden], .instalar[hidden], #btn-instalar[hidden], .dica-ios[hidden] { display: none; }
 @media (display-mode: standalone) { .instalar { display: none; } }
+
+/* ---------- explicação do guia na porta de cada lugar ---------- */
+.explica-fundo { position: fixed; inset: 0; z-index: 40; background: rgba(5,25,15,.6); display: grid; place-items: center; padding: 14px; }
+.explica { background: #fffdf6; color: #1a3a2a; border-radius: 20px; border: 3px solid var(--ouro); width: min(560px, 100%);
+  max-height: calc(100vh - 28px); overflow: auto; padding: 18px; box-shadow: 0 14px 40px rgba(0,0,0,.45); display: flex; flex-direction: column; gap: 12px; }
+.explica-topo { display: flex; gap: 14px; align-items: flex-start; }
+.explica-guia { width: 74px; height: 110px; object-fit: contain; flex: none; filter: drop-shadow(3px 4px 0 rgba(0,40,20,.18)); }
+.explica-topo small { color: #00643c; font-weight: 700; font-size: .8rem; }
+.explica-topo h3 { margin: 2px 0 6px; font-size: 1.3rem; }
+.explica-fala { background: #e9f5ec; border-radius: 12px; padding: 8px 12px; font-style: italic; }
+.explica-regra { background: #fff6d6; border-left: 5px solid #b48200; border-radius: 10px; padding: 10px 12px; line-height: 1.5; }
+.explica-ex { background: #eef4fb; border-left: 5px solid #00468c; border-radius: 10px; padding: 10px 12px; }
+.explica-ex ul { margin: 6px 0 0; padding-left: 20px; line-height: 1.5; }
+.explica-regra > b, .explica-ex > b { display: block; margin-bottom: 4px; }
+.explica-cuidado { background: #fde8e8; border-left: 5px solid #961e1e; border-radius: 10px; padding: 8px 12px; }
+.explica-tranca { margin: 0; font-size: .9rem; color: #7a4f28; }
+.explica-bts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.explica-bts .btn { flex: 1 1 auto; }
+.explica .btn.claro { background: #e6efe9; color: #1a3a2a; }

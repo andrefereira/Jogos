@@ -51,3 +51,7 @@ O Proposia pode ser instalado como aplicativo e funciona sem internet depois da 
 - `pwa.js`: registra o service worker, mostra o botão "Instalar o jogo" (ou a dica para iPhone) e o aviso "Há uma versão nova".
 - **Sempre que mudar qualquer arquivo do jogo, rode `python ferramentas/gerar_sw.py`** antes de publicar. Ele atualiza a lista e a versão do `sw.js`; sem isso, quem instalou continua com a versão antiga. `node tests/pwa.mjs` confere se a lista está completa.
 - As lições fora do jogo (`../licaoN.html`) não fazem parte do app e precisam de internet.
+
+## Guias na porta dos lugares
+
+Na frente de cada um dos 34 lugares fica o personagem da lição (💡 sobre a cabeça enquanto o aluno ainda não ouviu a explicação). Ao chegar perto ele chama o aluno; tocando nele (ou no botão "💡 Explicação" do painel) abre um quadro com a regra, um exemplo e o erro comum, além dos botões "Treinar agora" e "Aula completa". Os textos estão em `js/explicacoes.js` e resumem as lições da apostila. A posição do guia é calculada por `lugarDoGuia` em `js/mapas.js`.

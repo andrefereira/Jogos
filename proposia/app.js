@@ -2,6 +2,7 @@
 import * as E from './js/engine.js';
 import {SKILLS, WORLDS, MOEDA, skillById, worldSkills} from './js/skills.js';
 import {ESCOLA} from './js/escola.js';
+import {EXPLICA} from './js/explicacoes.js';
 import {criarMapa} from './mapa.js';
 import {criarMusica, FAIXAS} from './musica.js';
 
@@ -166,6 +167,11 @@ function painelPerto(o) {
   if (o.tipo === 'conversa') {
     const n = o.npc;
     box.append(rosto('img/' + n.img));
+    if (n.tipo === 'guia') {
+      const s = skillById(n.obj.skill);
+      tx.append(el('b', null, n.nome), el('div', 'falta', 'Explica: ' + s.nome));
+      box.append(tx, bts); botao('💡 Explicação', 'ouro', () => abrirExplicacao(s.id)); return;
+    }
     tx.append(el('b', null, n.tipo === 'criatura' ? 'Criatura-proposição' : nomeGente(n.nome)), el('div', 'falta', n.tipo === 'criatura' ? 'Toque para ouvir o que ela afirma.' : 'Toque para conversar.'));
     box.append(tx, bts); botao('💬 Conversar', 'ouro', () => mapa.conversar(n)); return;
   }
@@ -177,7 +183,7 @@ function painelPerto(o) {
     else tx.append(el('div', 'falta', '🔒 Precisa de ' + E.RULE.desbloqueio + '% em: ' + E.missing(st, s.id).map(x => x.nome).join(', ')));
     box.append(tx, bts);
     if (lib) botao('⚔️ Entrar', 'ouro', () => acaoObjeto(o));
-    botao('🏫 Aprender', 'claro', () => { sairDoMapa(); telaEscola(s.mundo, s.id); });
+    botao('💡 Explicação', 'claro', () => abrirExplicacao(s.id));
     return;
   }
   const w = WORLDS[mapa.mundo - 1];
@@ -198,6 +204,48 @@ function painelPerto(o) {
     box.append(tx, bts); if (ab) botao('🌀 Atravessar', 'ouro', () => acaoObjeto(o));
   }
 }
+// ---------- guia na porta de cada lugar ----------
+function guiaDoLugar(o) {
+  const s = skillById(o.skill);
+  // a lição XIV conta que o Senhor x criou a escola dos Mestres Construtores, então ele explica lá
+  const quem = s.quem === 'Mestre Construtor de Tabelas' ? 'Senhor x' : s.quem;
+  if (quem === 'Criatura-proposição') { const feliz = s.id !== 16; return {img: feliz ? 's_criatura_feliz.png' : 's_criatura_triste.png', nome: quem, criatura: true, feliz}; }
+  const k = GUIA_IMG[quem]; return k ? {img: 's_' + k + '.png', nome: quem} : null;
+}
+function abrirExplicacao(id) {
+  const s = skillById(id), x = EXPLICA[id]; if (!x) return;
+  const g = guiaDoLugar({skill: id}) || {img: 's_governador.png', nome: s.quem};
+  if (!(st.explicadas || []).includes(id)) { st.explicadas = [...(st.explicadas || []), id]; salvar(); }
+  if (mapa) mapa.parar();
+  fecharExplicacao(false);
+  const fundo = el('div', 'explica-fundo'); fundo.id = 'explica';
+  const box = el('div', 'explica'); box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', s.nome);
+  const topo = el('div', 'explica-topo');
+  const im = el('img', 'explica-guia'); im.src = 'img/' + g.img; im.alt = '';
+  const cab = el('div'); cab.append(el('small', null, `Lição ${s.licao} · ${s.lugar}`), el('h3', null, s.nome), el('div', 'explica-fala', '💬 ' + x.fala));
+  topo.append(im, cab);
+  const regra = el('div', 'explica-regra'); regra.append(el('b', null, '📌 O que guardar')); const rt = el('div'); rt.innerHTML = x.regra; regra.append(rt);
+  const ex = el('div', 'explica-ex'); ex.append(el('b', null, '✏️ Exemplo')); const ul = el('ul');
+  for (const l of x.ex) { const li = el('li'); li.innerHTML = l; ul.append(li); } ex.append(ul);
+  box.append(topo, regra, ex);
+  if (x.cuidado) { const c = el('div', 'explica-cuidado'); c.innerHTML = '⚠️ ' + x.cuidado; box.append(c); }
+  const bts = el('div', 'explica-bts');
+  const b = (t, cls, fn) => { const k = el('button', 'btn ' + cls, t); k.addEventListener('click', fn); bts.append(k); return k; };
+  const lib = E.unlocked(st, id);
+  if (lib) b('⚔️ Treinar agora', 'ouro', () => { fecharExplicacao(false); sairDoMapa(); iniciarMissao(id); });
+  b('📖 Aula completa', 'claro', () => { fecharExplicacao(false); sairDoMapa(); telaEscola(s.mundo, id); });
+  b('Fechar', 'claro', () => fecharExplicacao(true));
+  if (!lib) box.append(el('p', 'explica-tranca', '🔒 Este lugar abre com ' + E.RULE.desbloqueio + '% em: ' + E.missing(st, id).map(m => m.nome).join(', ') + '.'));
+  box.append(bts); fundo.append(box);
+  fundo.addEventListener('click', e => { if (e.target === fundo) fecharExplicacao(true); });
+  $('tela-mapa').append(fundo);
+  bts.querySelector('button').focus();
+}
+function fecharExplicacao(voltar) {
+  const f = $('explica'); if (!f) return; f.remove();
+  if (voltar && mapa && $('tela-mapa').classList.contains('ativa')) mapa.iniciar();
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('explica')) fecharExplicacao(true); });
 function nomeGente(k) { return Object.keys(GUIA_IMG).find(n => GUIA_IMG[n] === k) || 'Morador'; }
 function criarMapaSeNecessario() {
   if (mapa) return;
@@ -206,6 +254,10 @@ function criarMapaSeNecessario() {
     chegou: o => painelPerto(o),
     mudouPosicao: pos => { st.pos = pos; salvar(); },
     fala: k => { const f = FALAS[k] || ['Olá!']; return f[Math.floor(Math.random() * f.length)]; },
+    guia: guiaDoLugar,
+    guiaNovo: o => !(st.explicadas || []).includes(o.skill),
+    saudacao: o => { const s = skillById(o.skill); return `Aqui você treina “${s.nome}”. Toque em mim que eu explico!`; },
+    explicar: o => abrirExplicacao(o.skill),
   });
   document.querySelectorAll('#dpad button').forEach(b => {
     const k = b.dataset.k;
