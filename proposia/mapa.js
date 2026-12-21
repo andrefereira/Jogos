@@ -397,7 +397,7 @@ function etiqueta(g, texto, cx, y, info) {
 export function criarMapa(canvas, cb) {
   const ctx = canvas.getContext('2d');
   let mapa = null, terreno = null, mundo = 1;
-  const p = {x: 0, y: 0, dir: 1, andando: false, passo: 0, pulo: 0}; // posição em quadradinhos (centro dos pés)
+  const p = {x: 0, y: 0, dir: 1, andando: false, passo: 0, pulo: 0, olhar: 'frente'}; // posição em quadradinhos (centro dos pés)
   let rotaAtual = null, alvo = null, teclas = new Set(), rodando = false, ultimo = 0, tempo = 0, cam = {x: 0, y: 0};
   let npcs = [], balao = null, perto = null, marcador = null, salvoEm = 0;
   const companheiroRastro = [];
@@ -405,6 +405,7 @@ export function criarMapa(canvas, cb) {
   let arvores = [], nuvens = [], vinheta = null, dtQuadro = 0;
   function carregar(w, pos) {
     mundo = w; mapa = montar(w); terreno = desenharTerreno(mapa);
+    for (const a of ['menino', 'menina']) for (const pose of ['', '_lado', '_costas']) imagem('s_' + a + pose + '.png'); // já carrega as poses do avatar
     arvores = [];
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (mapa.g[y][x] === T.ARVORE)
       arvores.push({x, y, tipo: vizinhoDe(mapa, x, y, T.VALE) ? 't' : (w === 2 && mapa.variacao[y][x] < .4) ? 'o' : mapa.variacao[y][x] < .5 ? 'a' : 'b'});
@@ -452,6 +453,12 @@ export function criarMapa(canvas, cb) {
     const ok = (x, y) => livreEm(x - r, y) && livreEm(x + r, y) && livreEm(x, y - r * .5) && livreEm(x, y + r * .5);
     if (ok(nx, p.y)) p.x = nx; if (ok(p.x, ny)) p.y = ny;
     if (dx) p.dir = dx > 0 ? 1 : -1;
+    virar(dx, dy);
+  }
+  // para onde o avatar olha: de costas subindo, de lado indo para os lados, de frente descendo
+  function virar(dx, dy) {
+    if (Math.abs(dx) < .01 && Math.abs(dy) < .01) return;
+    p.olhar = Math.abs(dy) > Math.abs(dx) * 1.1 ? (dy < 0 ? 'costas' : 'frente') : 'lado';
   }
   function irPara(tx, ty, objeto) {
     const de = [Math.floor(p.x), Math.floor(p.y)];
@@ -470,7 +477,7 @@ export function criarMapa(canvas, cb) {
     else if (rotaAtual && rotaAtual.length) {
       const [tx, ty] = rotaAtual[0]; const ex = tx - p.x, ey = ty - p.y, d = Math.hypot(ex, ey);
       if (d < .08) { rotaAtual.shift(); if (!rotaAtual.length) { rotaAtual = null; if (alvo) { const o = alvo; alvo = null; atualizarPerto(); cb.chegou && cb.chegou(o); } } }
-      else { const v = Math.min(1, 4.2 * dt / d); p.x += ex * v; p.y += ey * v; if (Math.abs(ex) > .05) p.dir = ex > 0 ? 1 : -1; }
+      else { const v = Math.min(1, 4.2 * dt / d); p.x += ex * v; p.y += ey * v; if (Math.abs(ex) > .05) p.dir = ex > 0 ? 1 : -1; virar(ex, ey); }
       p.andando = true;
     } else p.andando = false;
     dtQuadro = dt;
@@ -612,7 +619,7 @@ export function criarMapa(canvas, cb) {
       // pernas: a que está no ar fica mais curta e levanta o pé
       for (const [lado, sx0] of [[0, 0], [1, iw / 2]]) {
         const lev = Math.max(0, Math.sin(anda + lado * Math.PI));
-        const enc2 = 1 - lev * .28, desl = Math.sin(anda + lado * Math.PI) * 2.2;
+        const enc2 = 1 - lev * .28, desl = Math.sin(anda + lado * Math.PI) * (e.passada ? 4.5 : 2.2);
         ctx.drawImage(im, sx0, hq, iw / 2, hp, -w / 2 + lado * w / 2 + desl, -dh, w / 2, dh * enc2);
       }
     } else {
@@ -644,8 +651,13 @@ export function criarMapa(canvas, cb) {
     const v = cb.visual();
     if (v.amigo && companheiroRastro.length) { const [ax, ay] = companheiroRastro[0]; emoji(ctx, v.amigo, ax * Q - p.dir * 4, ay * Q - 8 - Math.abs(Math.sin(tempo * 7)) * (p.andando ? 6 : 2), 20); }
     if (v.cor) { ctx.strokeStyle = v.cor; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(p.x * Q, p.y * Q + 2, 15, 6, 0, 0, 7); ctx.stroke(); }
-    const topo = boneco('s_' + (v.avatar || 'menino') + '.png', p.x, p.y, 1.5, p.dir, {anda: p.andando ? p.passo : 0, pulo: p.pulo});
-    if (v.chapeu && topo) emoji(ctx, v.chapeu, topo.x + p.dir * 2, topo.y - 3, 22);
+    const base = 's_' + (v.avatar || 'menino');
+    // usa a pose da direção (se a imagem já carregou); de frente e de costas não espelha
+    const pose = p.olhar === 'frente' ? base + '.png' : base + '_' + p.olhar + '.png';
+    const nome = pronta(imagem(pose)) ? pose : base + '.png';
+    const dir = p.olhar === 'lado' ? p.dir : 1;
+    const topo = boneco(nome, p.x, p.y, 1.5, dir, {anda: p.andando ? p.passo : 0, pulo: p.pulo, passada: p.olhar === 'lado'});
+    if (v.chapeu && topo) emoji(ctx, v.chapeu, topo.x + (p.olhar === 'lado' ? p.dir * 2 : 0), topo.y - 3, 22);
   }
   function falar(texto, x, y) {
     ctx.font = '13px "Segoe UI",sans-serif';

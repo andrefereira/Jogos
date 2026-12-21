@@ -52,6 +52,27 @@ for k, (f, b) in SPRITES.items():
     im = sem_fundo(Image.open(I(f)).crop(b)); im.thumbnail((200, 200), Image.LANCZOS); im.save(os.path.join(OUT, 's_' + k + '.png'))
 for k, (f, b) in ROSTOS.items():
     im = Image.open(I(f)).crop(b).convert('RGB'); im.thumbnail((180, 180), Image.LANCZOS); im.save(os.path.join(OUT, 'r_' + k + '.jpg'), quality=82)
+# poses do avatar: de costas e de lado (folha 8-29). Todas as de lado ficam olhando para a direita;
+# o jogo espelha quando o aluno anda para a esquerda.
+def sem_sombra_no_chao(im):
+    """Apaga a sombra creme desenhada embaixo dos pés (as meias brancas ficam)."""
+    px = im.load(); w, h = im.size
+    for y in range(int(h * .88), h):
+        for x in range(w):
+            r, g, b, a = px[x, y]
+            if a and r > 195 and r - b > 18 and abs(r - g) < 30:
+                px[x, y] = (r, g, b, 0)
+    return im.crop(im.getbbox())
+POSES = {
+ 'menino_lado': ((798, 129, 1044, 786), True),     # desenho olha para a esquerda: espelhar
+ 'menino_costas': ((2229, 141, 2429, 746), False),
+ 'menina_lado': ((2464, 129, 2699, 746), False),   # vista de três quartos, olhando para a direita
+ 'menina_costas': ((1084, 106, 1373, 786), False),
+}
+for k, (b, espelhar) in POSES.items():
+    im = sem_sombra_no_chao(sem_fundo(Image.open(I('8')).crop(b)))
+    if espelhar: im = im.transpose(Image.FLIP_LEFT_RIGHT)
+    im.thumbnail((200, 200), Image.LANCZOS); im.save(os.path.join(OUT, 's_' + k + '.png'))
 CENAS = {'imigracao': '11', 'espelho': '12', 'praia': '13', 'colina': '14', 'rio': '15', 'portao': '17', 'espelho2': '18', 'pontes': '20', 'aparencia': '24'}
 for k, f in CENAS.items():
     im = Image.open(I(f)).convert('RGB'); im.thumbnail((900, 900), Image.LANCZOS); im.save(os.path.join(OUT, 'c_' + k + '.jpg'), quality=74)
