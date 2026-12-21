@@ -66,7 +66,7 @@ def sem_sombra_no_chao(im):
 POSES = {
  'menino_lado': ((798, 129, 1044, 786), True),     # desenho olha para a esquerda: espelhar
  'menino_costas': ((2229, 141, 2429, 746), False),
- 'menina_lado': ((2464, 129, 2699, 746), False),   # vista de três quartos, olhando para a direita
+ 'menina_lado': ((2464, 129, 2699, 746), True),    # três quartos, olhando para a esquerda: espelhar
  'menina_costas': ((1084, 106, 1373, 786), False),
 }
 for k, (b, espelhar) in POSES.items():
