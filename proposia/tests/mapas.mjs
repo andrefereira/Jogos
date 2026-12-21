@@ -20,12 +20,21 @@ for (const s of SKILLS) {
 }
 // cada lugar tem um guia na porta e uma explicação curta
 const {lugarDoGuia} = await import('../js/mapas.js');
-const {EXPLICA} = await import('../js/explicacoes.js');
+const {EXPLICA, GUIA_PERSONAGEM} = await import('../js/explicacoes.js');
 let guias = 0;
 for (const w of [1, 2, 3, 4]) {
   const m = montar(w), ocupado = new Set();
   for (const o of m.objs.filter(o => o.tipo === 'lugar')) { if (lugarDoGuia(m, o, ocupado)) guias++; else { falhas++; console.log('✘ sem espaço para o guia:', o.skill); } }
 }
 for (const s of SKILLS) { const x = EXPLICA[s.id]; if (!x || !x.fala || !x.regra || !x.ex || !x.ex.length) { falhas++; console.log('✘ explicação faltando:', s.id); } }
-console.log(falhas ? `${falhas} problema(s).` : `Mapas e escola ok: 34 lugares alcançáveis, 34 aulas, ${guias} guias com explicação.`);
+// nenhum personagem repetido no mesmo mundo (os pergaminhos podem se repetir)
+const NOME = {'Senhor x': 'senhorx', 'Mestre Inferêncio': 'inferencio', 'General E': 'generale', 'Senhor OU': 'senhorou', 'Engenheiro Aparência': 'aparencia', 'Governador de Proposia': 'governador', 'Mestra de Dança': 'mestradanca'};
+for (const w of [1, 2, 3, 4]) {
+  const guias = SKILLS.filter(s => s.mundo === w && GUIA_PERSONAGEM[s.id]).map(s => NOME[s.quem]);
+  const todos = [...guias, ...montar(w).gente.map(g => g[0]).filter(k => !guias.includes(k))];
+  const rep = todos.filter((k, i) => todos.indexOf(k) !== i);
+  if (rep.length) { falhas++; console.log('✘ personagem repetido no mundo', w, rep); }
+  for (const s of SKILLS.filter(s => s.mundo === w && GUIA_PERSONAGEM[s.id])) if (!NOME[s.quem]) { falhas++; console.log('✘ guia sem desenho:', s.id); }
+}
+console.log(falhas ? `${falhas} problema(s).` : `Mapas e escola ok: 34 lugares alcançáveis, 34 aulas, ${guias} guias com explicação, sem personagens repetidos.`);
 process.exit(falhas ? 1 : 0);

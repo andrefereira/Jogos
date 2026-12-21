@@ -2,7 +2,7 @@
 import * as E from './js/engine.js';
 import {SKILLS, WORLDS, MOEDA, skillById, worldSkills} from './js/skills.js';
 import {ESCOLA} from './js/escola.js';
-import {EXPLICA} from './js/explicacoes.js';
+import {EXPLICA, GUIA_PERSONAGEM} from './js/explicacoes.js';
 import {criarMapa} from './mapa.js';
 import {criarMusica, FAIXAS} from './musica.js';
 
@@ -206,11 +206,10 @@ function painelPerto(o) {
 }
 // ---------- guia na porta de cada lugar ----------
 function guiaDoLugar(o) {
-  const s = skillById(o.skill);
-  // a lição XIV conta que o Senhor x criou a escola dos Mestres Construtores, então ele explica lá
-  const quem = s.quem === 'Mestre Construtor de Tabelas' ? 'Senhor x' : s.quem;
-  if (quem === 'Criatura-proposição') { const feliz = s.id !== 16; return {img: feliz ? 's_criatura_feliz.png' : 's_criatura_triste.png', nome: quem, criatura: true, feliz}; }
-  const k = GUIA_IMG[quem]; return k ? {img: 's_' + k + '.png', nome: quem} : null;
+  const s = skillById(o.skill), k = GUIA_IMG[s.quem];
+  if (GUIA_PERSONAGEM[s.id] && k) return {img: 's_' + k + '.png', nome: s.quem};
+  const feliz = s.id !== 16; // no Vale dos Sempre Tristes quem explica é um pergaminho triste
+  return {img: feliz ? 's_criatura_feliz.png' : 's_criatura_triste.png', nome: 'Pergaminho-proposição', criatura: true, feliz};
 }
 function abrirExplicacao(id) {
   const s = skillById(id), x = EXPLICA[id]; if (!x) return;

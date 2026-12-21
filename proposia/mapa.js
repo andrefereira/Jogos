@@ -417,16 +417,6 @@ export function criarMapa(canvas, cb) {
   function criarGente() {
     npcs = [];
     const r = makRng();
-    for (const [k, x, y] of mapa.gente) npcs.push({tipo: 'pessoa', img: 's_' + k + '.png', nome: k, x: x + .5, y: y + .5, casa: [x + .5, y + .5], fala: null, t: r() * 5, fase: r() * 10, pulo: 0, aceno: 0});
-    const fatos = FATOS.slice();
-    const add = (feliz, area) => {
-      const pool = fatos.filter(f => f[1] === feliz); const f = pool[Math.floor(r() * pool.length)];
-      let x, y, n = 0;
-      do { x = area[0] + Math.floor((r() * 2 - 1) * area[2]); y = area[1] + Math.floor((r() * 2 - 1) * area[3]); n++; } while (!mapa.livre(x, y) && n < 50);
-      if (mapa.livre(x, y)) npcs.push({tipo: 'criatura', feliz, img: feliz ? 's_criatura_feliz.png' : 's_criatura_triste.png', frase: f[0], x: x + .5, y: y + .5, casa: [x + .5, y + .5], t: r() * 5, fase: r() * 10, pulo: 0, aceno: 0});
-    };
-    if (mapa.criaturas) { for (let i = 0; i < 4; i++) add(true, mapa.criaturas.feliz); for (let i = 0; i < 4; i++) add(false, mapa.criaturas.triste); }
-    else for (let i = 0; i < 6; i++) add(i % 2 === 0, [20, 14, 18, 12]);
     // um guia na frente de cada lugar, que explica o conceito treinado lá dentro
     const ocupado = new Set();
     for (const o of mapa.objs) {
@@ -437,6 +427,18 @@ export function criarMapa(canvas, cb) {
       npcs.push({tipo: 'guia', criatura: gd.criatura, feliz: gd.feliz, img: gd.img, nome: gd.nome, obj: o, x: c[0] + .5, y: c[1] + .5, casa: [c[0] + .5, c[1] + .5],
         dir: c[0] < px ? 1 : -1, t: 9999, fase: r() * 10, pulo: 0, aceno: 0});
     }
+    // cada personagem aparece uma vez só: quem já é guia não passeia pelo mapa
+    const guias = new Set(npcs.map(n => n.img));
+    for (const [k, x, y] of mapa.gente) if (!guias.has('s_' + k + '.png')) npcs.push({tipo: 'pessoa', img: 's_' + k + '.png', nome: k, x: x + .5, y: y + .5, casa: [x + .5, y + .5], fala: null, t: r() * 5, fase: r() * 10, pulo: 0, aceno: 0});
+    const fatos = FATOS.slice();
+    const add = (feliz, area) => {
+      const pool = fatos.filter(f => f[1] === feliz); const f = pool[Math.floor(r() * pool.length)];
+      let x, y, n = 0;
+      do { x = area[0] + Math.floor((r() * 2 - 1) * area[2]); y = area[1] + Math.floor((r() * 2 - 1) * area[3]); n++; } while (!mapa.livre(x, y) && n < 50);
+      if (mapa.livre(x, y)) npcs.push({tipo: 'criatura', feliz, img: feliz ? 's_criatura_feliz.png' : 's_criatura_triste.png', frase: f[0], x: x + .5, y: y + .5, casa: [x + .5, y + .5], t: r() * 5, fase: r() * 10, pulo: 0, aceno: 0});
+    };
+    if (mapa.criaturas) { for (let i = 0; i < 4; i++) add(true, mapa.criaturas.feliz); for (let i = 0; i < 4; i++) add(false, mapa.criaturas.triste); }
+    else for (let i = 0; i < 6; i++) add(i % 2 === 0, [20, 14, 18, 12]);
   }
   function makRng() { return makeRng('gente' + mundo + Date.now()); }
 

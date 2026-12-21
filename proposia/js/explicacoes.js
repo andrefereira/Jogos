@@ -1,8 +1,13 @@
 // Explicação curta de cada habilidade, dita pelo personagem que fica na porta do lugar.
 // Resumo das lições da apostila (Volume 1 e 2), com o essencial para fazer a missão.
 // fala: o que o personagem diz; regra: o que guardar; ex: exemplo (uma linha por item); cuidado: erro comum.
+// Lugares em que o próprio personagem da lição fica na porta. Cada personagem aparece uma vez só
+// em cada mundo, no lugar que mais combina com ele; nos outros, quem explica é um pergaminho
+// (as proposições, que podem se repetir).
+export const GUIA_PERSONAGEM = {1: 1, 2: 1, 6: 1, 7: 1, 9: 1, 13: 1, 19: 1, 21: 1, 24: 1, 29: 1, 31: 1, 34: 1};
+
 export const EXPLICA = {
-  1: {fala: 'Bem-vindo a Proposia! Aqui moram as proposições, e cada uma está feliz ou triste.',
+  1: {fala: 'Eu sou o Governador. Bem-vindo a Proposia! Aqui moram as proposições, e cada uma está feliz ou triste.',
     regra: 'Uma <b>proposição</b> é uma frase que afirma algo e que é <b>verdadeira (V)</b> ou <b>falsa (F)</b>. As verdadeiras ficam felizes 🙂 e as falsas ficam tristes 🙁.',
     ex: ['“Deus criou os céus e a terra.” → V 🙂', '“O número 7 é par.” → F 🙁', '“15 + 10 = 25” → V 🙂'],
     cuidado: 'Para responder, pense só no que a frase afirma: é verdade ou não é?'},
@@ -74,7 +79,7 @@ export const EXPLICA = {
     regra: 'Um <b>argumento</b> tem <b>premissas</b> (as razões, na margem de cá) e uma <b>conclusão</b> (na margem de lá).<br>Anunciam a conclusão: <b>logo, portanto, assim, por isso, então</b>.<br>Anunciam uma premissa: <b>pois, porque, já que, visto que, uma vez que</b>.',
     ex: ['P1: Se Deus é fiel, Ele cumpre as suas promessas.', 'P2: Deus é fiel.', '∴ Deus cumpre as suas promessas.', '“Quem não ama não conhece a Deus, pois Deus é amor.” → a premissa vem depois do “pois”.'],
     cuidado: 'A conclusão nem sempre vem por último. Siga as palavras-placa.'},
-  19: {fala: 'Antes de liberar uma ponte, eu faço um teste. Uma ponte firme nunca cai!',
+  19: {fala: 'Eu sou o Mestre Inferêncio. Antes de liberar uma ponte, eu faço um teste. Uma ponte firme nunca cai!',
     regra: 'Um argumento é <b>válido</b> quando é <b>impossível</b> ter todas as premissas verdadeiras e a conclusão falsa. Se existe uma história com premissas V e conclusão F, ele é <b>inválido</b>: a ponte cai.',
     ex: ['Firme: Se chove, o chão fica molhado. Chove. ∴ O chão fica molhado.', 'Cai: Se chove, o chão fica molhado. O chão está molhado. ∴ Choveu. (O jardineiro pode ter molhado o chão!)'],
     cuidado: 'Procure uma história que derrube a ponte: premissas verdadeiras e conclusão falsa.'},
@@ -86,7 +91,7 @@ export const EXPLICA = {
     regra: '1. Ache as proposições simples.<br>2. Dê uma letra a cada uma (a mesma frase sempre recebe a mesma letra).<br>3. Troque os conectivos: não → ¬ · e, mas → ∧ · ou → ∨ · se… então → → · se, e somente se → ↔.<br>4. Escreva uma premissa por linha e a conclusão no fim.',
     ex: ['p: confessamos os nossos pecados · q: Deus nos perdoa', 'P1: p → q', 'P2: p', '∴ q'],
     cuidado: 'Use letras para frases afirmativas e o ¬ para o “não”: “a fé não é vã” vira ¬q.'},
-  22: {fala: 'Esta é a primeira ferramenta da minha caixa: a Ponte do Afirmar, o Modus Ponens.',
+  22: {fala: 'Esta é a primeira ferramenta da caixa do Mestre Inferêncio: a Ponte do Afirmar, o Modus Ponens.',
     regra: '<b>Modus Ponens</b>: p → q ; p ; ∴ q. Se a promessa vale e o começo (antecedente) aconteceu, o final (consequente) acontece.',
     ex: ['P1: Se confessamos os nossos pecados, Deus nos perdoa.', 'P2: Confessamos os nossos pecados.', '∴ Deus nos perdoa.'],
     cuidado: 'A 2ª premissa afirma o <b>começo</b> da promessa. Afirmar o final não serve!'},
@@ -122,7 +127,7 @@ export const EXPLICA = {
     regra: '<b>Dilema Construtivo</b>: p → q ; r → s ; p ∨ r ; ∴ q ∨ s. Duas promessas e uma escolha entre os começos: um dos finais acontece.',
     ex: ['P1: Se vivemos, vivemos para o Senhor.', 'P2: Se morremos, morremos para o Senhor.', 'P3: Vivemos ou morremos.', '∴ Vivemos para o Senhor ou morremos para o Senhor.'],
     cuidado: 'A conclusão é um “ou” entre os finais. Não volte dos finais para os começos.'},
-  31: {fala: 'Abra a caixa! Você já conhece as oito ferramentas. Escolha a certa olhando as premissas.',
+  31: {fala: 'Esta é a minha caixa de ferramentas! Você já conhece as oito. Escolha a certa olhando as premissas.',
     regra: 'Modus Ponens: afirma o começo · Modus Tollens: nega o final · Silogismo Hipotético: liga as pontes · Silogismo Disjuntivo: elimina uma · Simplificação: separa · Conjunção: une · Adição: sorvete · Dilema Construtivo: duas estradas.',
     ex: ['Tem promessa (→)? Pense em Ponens, Tollens, Hipotético ou Dilema.', 'Tem “ou” (∨)? Pense em Disjuntivo ou Dilema.', 'A conclusão é um “e”? Conjunção. É um “ou”? Adição ou Dilema.'],
     cuidado: 'Olhe as premissas e também a forma da conclusão.'},
@@ -130,7 +135,7 @@ export const EXPLICA = {
     regra: 'Uma <b>prova</b> usa uma ferramenta de cada vez. Cada linha nova recebe um <b>carimbo</b>: o nome da ferramenta e as linhas usadas. Nada surge do nada!',
     ex: ['1. p ∧ q (premissa)', '2. p → r (premissa)', '3. p (Simplificação, 1)', '4. r (Modus Ponens, 2 e 3)'],
     cuidado: 'Confira se as linhas citadas no carimbo têm mesmo o que a ferramenta precisa.'},
-  33: {fala: 'Meu truque: comece pelo fim! Olhe para a conclusão e pergunte o que falta.',
+  33: {fala: 'O truque do Mestre Inferêncio: comece pelo fim! Olhe para a conclusão e pergunte o que falta.',
     regra: '1. Qual conclusão eu quero?<br>2. Qual ferramenta produz algo assim?<br>3. O que ela precisa? Se ainda não tenho, volto ao passo 1 para produzir o que falta. Depois escrevo a prova de cima para baixo.',
     ex: ['Premissas: p ∧ r · p → q · q → s. Quero s.', 's sai de q → s com Modus Ponens: preciso de q.', 'q sai de p → q: preciso de p. p sai de p ∧ r com Simplificação.'],
     cuidado: 'Pensar de trás para a frente ajuda a planejar, mas a prova é escrita de cima para baixo.'},
