@@ -8,7 +8,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
       const reg = await navigator.serviceWorker.register('sw.js');
       const avisar = sw => {
         $('aviso-atualizar').hidden = false;
-        $('btn-atualizar').onclick = () => sw.postMessage('atualizar');
+        $('btn-atualizar').onclick = () => { $('aviso-atualizar').hidden = true; sw.postMessage('atualizar'); };
       };
       if (reg.waiting && navigator.serviceWorker.controller) avisar(reg.waiting);
       reg.addEventListener('updatefound', () => {
@@ -17,7 +17,8 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
           if (novo.state === 'installed' && navigator.serviceWorker.controller) avisar(novo);
         });
       });
-      let recarregou = false;
+      // só recarrega quando o aluno pediu para atualizar (na primeira instalação não há o que recarregar)
+      let recarregou = !navigator.serviceWorker.controller;
       navigator.serviceWorker.addEventListener('controllerchange', () => { if (!recarregou) { recarregou = true; location.reload(); } });
     } catch (e) { /* sem service worker o jogo continua funcionando online */ }
   });

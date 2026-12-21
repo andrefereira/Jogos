@@ -170,7 +170,7 @@ export function montar(w) {
     arvores(n, s) { const r = makeRng('arv' + s); for (let i = 0; i < n * 3 && n > 0; i++) { const x = r.int(0, W - 1), y = r.int(0, H - 1); if (g[y][x] === def.base || g[y][x] === T.GRAMA || g[y][x] === T.VALE) { g[y][x] = T.ARVORE; n--; } } },
   };
   def.pintar(m);
-  const objs = def.objetos.map(o => ({...o, porta: o.porta || [o.x + Math.floor(o.w / 2), o.y + o.h]}));
+  const objs = def.objetos.map(o => ({...o, estilo: o.estilo || o.tipo, porta: o.porta || [o.x + Math.floor(o.w / 2), o.y + o.h]}));
   // terreno embaixo dos prédios e na frente das portas
   for (const o of objs) {
     for (let y = o.y; y < o.y + o.h; y++) for (let x = o.x; x < o.x + o.w; x++) if (g[y][x] === T.ARVORE || g[y][x] === T.MORRO || g[y][x] === T.AGUA) g[y][x] = def.base === T.TERRA ? T.TERRA : T.GRAMA;

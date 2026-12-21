@@ -59,11 +59,16 @@ function desenharTerreno(m) {
   relevo(g, m, T.VALE, [[0, 'rgba(20,30,50,.30)'], [.7, 'rgba(20,30,50,.08)'], [1, 'rgba(255,255,255,.06)']]);
   relevo(g, m, T.FLORES, [[0, 'rgba(255,255,230,.25)'], [1, 'rgba(0,60,20,.18)']]);
   // 3c) água: mais escura longe da margem, barranco de terra e espuma na margem de cima
+  // profundidade: um mapinha de 1 pixel por quadradinho, ampliado com suavização (sem bolinhas aparecendo)
   const dist = distanciaDaMargem(m);
+  const pr = document.createElement('canvas'); pr.width = W; pr.height = H;
+  const pg = pr.getContext('2d'), pd = pg.createImageData(W, H);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const d = dist[y][x]; if (d < 2) continue;
-    g.fillStyle = `rgba(0,60,130,${Math.min(.32, (d - 1) * .1)})`; g.beginPath(); g.arc(x * Q + Q / 2, y * Q + Q / 2, Q * .72, 0, 7); g.fill();
+    const d = dist[y][x], i = (y * W + x) * 4;
+    pd.data[i] = 0; pd.data[i + 1] = 60; pd.data[i + 2] = 130; pd.data[i + 3] = d < 2 ? 0 : Math.min(.34, (d - 1) * .1) * 255;
   }
+  pg.putImageData(pd, 0, 0);
+  g.save(); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(pr, 0, 0, W, H, 0, 0, W * Q, H * Q); g.restore();
   const agua = (x, y) => t(x, y) === T.AGUA || t(x, y) === T.PONTE;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     if (!agua(x, y) || agua(x, y - 1) || y === 0 || t(x, y - 1) === T.AREIA) continue;
@@ -392,12 +397,12 @@ function etiqueta(g, texto, cx, y, info) {
 export function criarMapa(canvas, cb) {
   const ctx = canvas.getContext('2d');
   let mapa = null, terreno = null, mundo = 1;
-  const p = {x: 0, y: 0, dir: 1, andando: false, passo: 0}; // posição em quadradinhos (centro dos pés)
+  const p = {x: 0, y: 0, dir: 1, andando: false, passo: 0, pulo: 0}; // posição em quadradinhos (centro dos pés)
   let rotaAtual = null, alvo = null, teclas = new Set(), rodando = false, ultimo = 0, tempo = 0, cam = {x: 0, y: 0};
   let npcs = [], balao = null, perto = null, marcador = null, salvoEm = 0;
   const companheiroRastro = [];
 
-  let arvores = [], nuvens = [], vinheta = null;
+  let arvores = [], nuvens = [], vinheta = null, dtQuadro = 0;
   function carregar(w, pos) {
     mundo = w; mapa = montar(w); terreno = desenharTerreno(mapa);
     arvores = [];
@@ -411,13 +416,13 @@ export function criarMapa(canvas, cb) {
   function criarGente() {
     npcs = [];
     const r = makRng();
-    for (const [k, x, y] of mapa.gente) npcs.push({tipo: 'pessoa', img: 's_' + k + '.png', nome: k, x: x + .5, y: y + .5, casa: [x + .5, y + .5], fala: null, t: r() * 5});
+    for (const [k, x, y] of mapa.gente) npcs.push({tipo: 'pessoa', img: 's_' + k + '.png', nome: k, x: x + .5, y: y + .5, casa: [x + .5, y + .5], fala: null, t: r() * 5, fase: r() * 10, pulo: 0, aceno: 0});
     const fatos = FATOS.slice();
     const add = (feliz, area) => {
       const pool = fatos.filter(f => f[1] === feliz); const f = pool[Math.floor(r() * pool.length)];
       let x, y, n = 0;
       do { x = area[0] + Math.floor((r() * 2 - 1) * area[2]); y = area[1] + Math.floor((r() * 2 - 1) * area[3]); n++; } while (!mapa.livre(x, y) && n < 50);
-      if (mapa.livre(x, y)) npcs.push({tipo: 'criatura', feliz, img: feliz ? 's_criatura_feliz.png' : 's_criatura_triste.png', frase: f[0], x: x + .5, y: y + .5, casa: [x + .5, y + .5], t: r() * 5});
+      if (mapa.livre(x, y)) npcs.push({tipo: 'criatura', feliz, img: feliz ? 's_criatura_feliz.png' : 's_criatura_triste.png', frase: f[0], x: x + .5, y: y + .5, casa: [x + .5, y + .5], t: r() * 5, fase: r() * 10, pulo: 0, aceno: 0});
     };
     if (mapa.criaturas) { for (let i = 0; i < 4; i++) add(true, mapa.criaturas.feliz); for (let i = 0; i < 4; i++) add(false, mapa.criaturas.triste); }
     else for (let i = 0; i < 6; i++) add(i % 2 === 0, [20, 14, 18, 12]);
@@ -468,10 +473,20 @@ export function criarMapa(canvas, cb) {
       else { const v = Math.min(1, 4.2 * dt / d); p.x += ex * v; p.y += ey * v; if (Math.abs(ex) > .05) p.dir = ex > 0 ? 1 : -1; }
       p.andando = true;
     } else p.andando = false;
-    if (p.andando) { p.passo += dt * 10; companheiroRastro.push([p.x, p.y]); if (companheiroRastro.length > 22) companheiroRastro.shift(); }
+    dtQuadro = dt;
+    if (p.pulo > 0) p.pulo = Math.max(0, p.pulo - dt * 2.4);
+    if (p.andando) { const antes = Math.floor(p.passo / Math.PI); p.passo += dt * 11; if (Math.floor(p.passo / Math.PI) !== antes && Math.random() < .7) soltarPoeira(p.x, p.y); companheiroRastro.push([p.x, p.y]); if (companheiroRastro.length > 22) companheiroRastro.shift(); }
     // gente passeando perto de casa
     for (const n of npcs) {
       n.t -= dt;
+      if (n.pulo > 0) n.pulo = Math.max(0, n.pulo - dt * 2.4);
+      if (n.aceno > 0) n.aceno -= dt;
+      const parado = !(n.vx || n.vy);
+      if (parado && Math.random() < dt * .12) n.pulo = 1;                       // pulinho de vez em quando
+      if (parado && Math.random() < dt * .2) n.dir = -(n.dir || 1);             // olha para o outro lado
+      const dj = Math.hypot(n.x - p.x, n.y - p.y);
+      if (n.tipo === 'pessoa' && dj < 2.2 && !n.viu) { n.viu = true; n.aceno = 1.6; n.dir = p.x > n.x ? 1 : -1; } // acena quando o aluno chega perto
+      if (dj > 3.5) n.viu = false;
       if (n.t <= 0) { n.t = 2 + Math.random() * 4; const a = Math.random() * 7; n.vx = Math.cos(a) * .6; n.vy = Math.sin(a) * .6; if (Math.random() < .4) { n.vx = 0; n.vy = 0; } }
       if (n.vx || n.vy) {
         const nx = n.x + n.vx * dt, ny = n.y + n.vy * dt;
@@ -507,7 +522,8 @@ export function criarMapa(canvas, cb) {
     // coisas em ordem de profundidade
     const itens = [];
     for (const o of mapa.objs) itens.push({y: o.y + o.h, f: () => desenharObjeto(ctx, o, tempo, cb.info(o))});
-    for (const n of npcs) itens.push({y: n.y, f: () => boneco(n.img, n.x, n.y, n.tipo === 'criatura' ? .95 : 1.55, n.dir || 1, (n.vx || n.vy) ? tempo * 8 : 0)});
+    for (const n of npcs) itens.push({y: n.y, f: () => boneco(n.img, n.x, n.y, n.tipo === 'criatura' ? .95 : 1.55, n.dir || 1, {anda: (n.vx || n.vy) ? (tempo + n.fase) * 9 : 0, fase: n.fase, pulo: n.pulo, aceno: n.aceno, criatura: n.tipo === 'criatura', feliz: n.feliz})});
+    desenharPoeira(dtQuadro);
     itens.push({y: p.y, f: () => desenharJogador()});
     const x0 = cam.x / Q - 2, x1 = (cam.x + vw / escala) / Q + 2, y0 = cam.y / Q - 1, y1 = (cam.y + vh / escala) / Q + 3;
     for (const a of arvores) if (a.x > x0 && a.x < x1 && a.y > y0 && a.y < y1) itens.push({y: a.y + .8, f: () => desenharArvore(a)});
@@ -559,20 +575,77 @@ export function criarMapa(canvas, cb) {
     const g = c.getContext('2d'); g.drawImage(im, 0, 0, c.width, c.height); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#062a14'; g.fillRect(0, 0, c.width, c.height);
     return silhuetas[nome] = c;
   }
-  function boneco(nome, x, y, alt, dir, anda) {
-    const im = imagem(nome); if (!pronta(im)) return;
-    const h = alt * Q, w = im.width / im.height * h, bob = anda ? Math.abs(Math.sin(anda)) * 3 : 0;
-    ctx.fillStyle = 'rgba(0,30,10,.22)'; ctx.beginPath(); ctx.ellipse(x * Q + 3, y * Q + 2, w * .38, 5, 0, 0, 7); ctx.fill();
-    ctx.save(); ctx.translate(x * Q + 2, y * Q + 2); ctx.transform(1, 0, -.7, -.28, 0, 0); ctx.globalAlpha = .2;
-    ctx.drawImage(silhueta(nome, im), -w / 2, -h, w, h); ctx.restore();
-    ctx.save(); ctx.translate(x * Q, y * Q - bob); if (dir < 0) ctx.scale(-1, 1); ctx.drawImage(im, -w / 2, -h + 4, w, h); ctx.restore();
+  // Bonecos animados. Os desenhos são imagens paradas; o movimento vem de cortar a imagem
+  // em corpo e pernas: cada perna sobe na sua vez, o corpo balança e respira.
+  // e = {anda: fase do passo (0 parado), fase: atraso próprio, pulo: 0..1, criatura, feliz, aceno}
+  function boneco(nome, x, y, alt, dir, e = {}) {
+    const im = imagem(nome); if (!pronta(im)) return null;
+    const iw = im.width, ih = im.height, h = alt * Q, w = iw / ih * h;
+    const t = tempo + (e.fase || 0), anda = e.anda || 0;
+    // altura do pulo (criatura feliz saltita; qualquer um pode dar um pulinho)
+    let ar = 0, amassa = 0;
+    if (e.pulo > 0) { const k = 1 - e.pulo; ar = Math.sin(k * Math.PI) * 14; amassa = k < .12 || k > .88 ? .12 : -.06; }
+    if (e.criatura && e.feliz) { const k = (t * 1.6) % 1; ar = Math.max(ar, Math.sin(k * Math.PI) * 7); if (k < .1 || k > .92) amassa = .14; }
+    const respira = Math.sin(t * 2.2) * .018, triste = e.criatura && !e.feliz;
+    const sy = 1 + respira - amassa - (triste ? .04 + Math.sin(t * 1.1) * .03 : 0), sx = 1 - respira * .6 + amassa * .7;
+    const balanço = anda ? Math.sin(anda) * .07 : triste ? Math.sin(t * .9) * .05 : Math.sin(t * 1.3) * .015;
+    const bob = anda ? Math.abs(Math.cos(anda)) * 3 : 0;
+    const px = x * Q, py = y * Q;
+    // sombra de contato (fica menor quando o boneco está no ar)
+    const enc = 1 - Math.min(.5, ar / 30);
+    ctx.fillStyle = `rgba(0,30,10,${.24 * enc})`; ctx.beginPath(); ctx.ellipse(px + 3, py + 2, w * .38 * enc, 5 * enc, 0, 0, 7); ctx.fill();
+    // sombra projetada pelo sol
+    ctx.save(); ctx.translate(px + 2 + ar * .3, py + 2 + ar * .15); ctx.transform(1, 0, -.7, -.28, 0, 0); ctx.globalAlpha = .2 * enc;
+    ctx.drawImage(silhueta(nome, im), -w / 2, -h * sy, w * sx, h * sy); ctx.restore();
+
+    ctx.save();
+    ctx.translate(px, py + 4 - ar - bob);
+    ctx.rotate(balanço * (dir < 0 ? -1 : 1));
+    if (dir < 0) ctx.scale(-1, 1);
+    ctx.scale(sx, sy);
+    const quadril = e.criatura ? 1 : .64; // onde começam as pernas na imagem
+    if (anda && !e.criatura) {
+      const hq = ih * quadril, hp = ih - hq, sobra = 2;
+      const dh = h * (hp / ih);
+      // corpo
+      ctx.drawImage(im, 0, 0, iw, hq + sobra, -w / 2, -h, w, h - dh + sobra * h / ih);
+      // pernas: a que está no ar fica mais curta e levanta o pé
+      for (const [lado, sx0] of [[0, 0], [1, iw / 2]]) {
+        const lev = Math.max(0, Math.sin(anda + lado * Math.PI));
+        const enc2 = 1 - lev * .28, desl = Math.sin(anda + lado * Math.PI) * 2.2;
+        ctx.drawImage(im, sx0, hq, iw / 2, hp, -w / 2 + lado * w / 2 + desl, -dh, w / 2, dh * enc2);
+      }
+    } else {
+      ctx.drawImage(im, -w / 2, -h, w, h);
+    }
+    // aceno: uma mãozinha balançando ao lado da cabeça
+    if (e.aceno > 0) {
+      ctx.translate(w * .42, -h * .6); ctx.rotate(Math.sin(t * 14) * .4);
+      ctx.globalAlpha = Math.min(1, e.aceno * 3);
+      ctx.font = `${Math.round(h * .3)}px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif`;
+      ctx.fillStyle = '#000'; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom'; ctx.fillText('👋', 0, 0);
+    }
+    ctx.restore();
+    // topo da cabeça, para o chapéu acompanhar o movimento
+    return {x: px + Math.sin(balanço) * h * (dir < 0 ? -1 : 1) * .95, y: py + 4 - ar - bob - h * sy};
+  }
+  // poeirinha nos passos
+  const poeira = [];
+  function soltarPoeira(x, y) { poeira.push({x: x * Q + (Math.random() - .5) * 10, y: y * Q + 2, v: 0}); if (poeira.length > 30) poeira.shift(); }
+  function desenharPoeira(dt) {
+    for (let i = poeira.length - 1; i >= 0; i--) {
+      const d = poeira[i]; d.v += dt;
+      if (d.v > .6) { poeira.splice(i, 1); continue; }
+      const k = d.v / .6;
+      ctx.fillStyle = `rgba(235,225,200,${.55 * (1 - k)})`; ctx.beginPath(); ctx.ellipse(d.x - k * 6, d.y - k * 6, 3 + k * 6, 2 + k * 3, 0, 0, 7); ctx.fill();
+    }
   }
   function desenharJogador() {
     const v = cb.visual();
-    if (v.amigo && companheiroRastro.length) { const [ax, ay] = companheiroRastro[0]; emoji(ctx, v.amigo, ax * Q - p.dir * 4, ay * Q - 8 + Math.sin(tempo * 6) * 2, 20); }
+    if (v.amigo && companheiroRastro.length) { const [ax, ay] = companheiroRastro[0]; emoji(ctx, v.amigo, ax * Q - p.dir * 4, ay * Q - 8 - Math.abs(Math.sin(tempo * 7)) * (p.andando ? 6 : 2), 20); }
     if (v.cor) { ctx.strokeStyle = v.cor; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(p.x * Q, p.y * Q + 2, 15, 6, 0, 0, 7); ctx.stroke(); }
-    boneco('s_' + (v.avatar || 'menino') + '.png', p.x, p.y, 1.5, p.dir, p.andando ? p.passo : 0);
-    if (v.chapeu) emoji(ctx, v.chapeu, p.x * Q + p.dir * 2, p.y * Q - Q * 1.5 + 2 - (p.andando ? Math.abs(Math.sin(p.passo)) * 3 : 0), 22);
+    const topo = boneco('s_' + (v.avatar || 'menino') + '.png', p.x, p.y, 1.5, p.dir, {anda: p.andando ? p.passo : 0, pulo: p.pulo});
+    if (v.chapeu && topo) emoji(ctx, v.chapeu, topo.x + p.dir * 2, topo.y - 3, 22);
   }
   function falar(texto, x, y) {
     ctx.font = '13px "Segoe UI",sans-serif';
@@ -600,6 +673,7 @@ export function criarMapa(canvas, cb) {
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     if (TECLAS.includes(k)) { teclas.add(k); e.preventDefault(); }
     if ((k === 'Enter' || k === ' ') && perto) { e.preventDefault(); cb.acao && cb.acao(perto.obj); }
+    else if (k === ' ' && !p.pulo) { e.preventDefault(); p.pulo = 1; } // espaço longe de tudo: pulinho
   });
   window.addEventListener('keyup', e => { const k = e.key.length === 1 ? e.key.toLowerCase() : e.key; teclas.delete(k); });
   window.addEventListener('blur', () => teclas.clear());
@@ -608,6 +682,8 @@ export function criarMapa(canvas, cb) {
     const r = canvas.getBoundingClientRect();
     const wx = (e.clientX - r.left) / escala + cam.x, wy = (e.clientY - r.top) / escala + cam.y;
     const tx = Math.floor(wx / Q), ty = Math.floor(wy / Q);
+    // tocou no próprio boneco: pulinho
+    if (Math.abs(p.x * Q - wx) < 16 && wy < p.y * Q + 6 && wy > p.y * Q - 1.5 * Q) { if (!p.pulo) p.pulo = 1; return; }
     // tocou numa pessoa ou criatura?
     for (const n of npcs) if (Math.abs(n.x * Q - wx) < 18 && wy < n.y * Q + 6 && wy > n.y * Q - (n.tipo === 'criatura' ? .95 : 1.55) * Q) { conversar(n); return; }
     // tocou num prédio (ou no nome dele)?
@@ -625,6 +701,7 @@ export function criarMapa(canvas, cb) {
     if (n.tipo === 'criatura') texto = n.feliz ? `🙂 Eu sou verdadeira: “${n.frase}”` : `🙁 Eu sou falsa: “${n.frase}”`;
     else texto = cb.fala ? cb.fala(n.nome) : 'Olá!';
     balao = {n, texto, ate: tempo + 5};
+    n.pulo = 1; if (n.tipo === 'pessoa') n.aceno = 1.2;
   }
   return {
     carregar, iniciar, parar, irAoObjeto,
