@@ -41,3 +41,13 @@ O mapa toca música clássica (botão 🔊 no alto para ligar e desligar). Grava
 
 - Satie, Gymnopédie nº 1: Robin Alciatore, domínio público ("Erik Satie - gymnopedies - la 1 ere. lent et douloureux.ogg").
 - Vivaldi, A Primavera, 1º movimento: John Harrison (violino), CC BY-SA 4.0 ("01 - Vivaldi Spring mvt 1 Allegro - John Harrison violin.ogg"). Convertida para mp3.
+
+## Aplicativo (PWA)
+
+O Proposia pode ser instalado como aplicativo e funciona sem internet depois da primeira abertura.
+
+- `manifest.webmanifest`: nome, cores e ícones do app (`img/app/`, gerados por `ferramentas/gerar_icones.py`).
+- `sw.js`: service worker que guarda todos os arquivos do jogo, inclusive as músicas.
+- `pwa.js`: registra o service worker, mostra o botão "Instalar o jogo" (ou a dica para iPhone) e o aviso "Há uma versão nova".
+- **Sempre que mudar qualquer arquivo do jogo, rode `python ferramentas/gerar_sw.py`** antes de publicar. Ele atualiza a lista e a versão do `sw.js`; sem isso, quem instalou continua com a versão antiga. `node tests/pwa.mjs` confere se a lista está completa.
+- As lições fora do jogo (`../licaoN.html`) não fazem parte do app e precisam de internet.

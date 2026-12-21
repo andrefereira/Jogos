@@ -247,3 +247,14 @@ body.modo-mapa #app { max-width: 980px; }
 .tocando button { font: inherit; background: none; border: none; color: #fff; cursor: pointer; font-size: .9rem; opacity: .8; }
 @keyframes pulsa { 50% { transform: translateY(-2px); opacity: .6; } }
 .creditos ul { padding-left: 18px; font-size: .82rem; line-height: 1.5; color: rgba(255,255,255,.8); }
+
+/* ---------- aplicativo (PWA) ---------- */
+.instalar { text-align: center; }
+.instalar p { margin: 0 0 10px; }
+.dica-ios { font-size: .9rem; opacity: .9; }
+.aviso-atualizar { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 50;
+  display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 18px; border-radius: 50px;
+  background: #0e3a24; color: #fffdf6; box-shadow: 0 6px 20px rgba(0,0,0,.35); border: 2px solid #f5d33b; }
+.aviso-atualizar .btn { padding: 8px 16px; }
+.aviso-atualizar[hidden], .instalar[hidden], #btn-instalar[hidden], .dica-ios[hidden] { display: none; }
+@media (display-mode: standalone) { .instalar { display: none; } }

@@ -5,6 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Proposia — No Mundo da Lógica</title>
 <link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#00643c">
+<meta name="description" content="Jogo de lógica proposicional: ande por Proposia, aprenda na escola e cumpra missões.">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Proposia">
+<link rel="apple-touch-icon" href="img/app/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="img/app/favicon.png">
 </head>
 <body>
 <div id="app">
@@ -29,6 +38,11 @@
     <div id="continuar-box" class="cartao" hidden>
       <p>Você já tem uma jornada salva como <b id="nome-salvo"></b>.</p>
       <button id="btn-continuar" class="btn ouro">▶ Continuar</button>
+    </div>
+    <div id="instalar-box" class="cartao instalar" hidden>
+      <p><b>📲 Instale o Proposia</b> no celular, tablet ou computador. Ele abre como um aplicativo e funciona mesmo sem internet.</p>
+      <button id="btn-instalar" class="btn ouro" hidden>📲 Instalar o jogo</button>
+      <p id="dica-ios" class="dica-ios" hidden>No iPhone ou iPad: toque em <b>Compartilhar</b> <span aria-hidden="true">⬆️</span> e depois em <b>Adicionar à Tela de Início</b>.</p>
     </div>
     <a class="link-volta" href="../index.html">← Voltar às lições</a>
   </section>
@@ -201,6 +215,11 @@
 
   <div id="toast" class="toast" hidden></div>
 </div>
+<div id="aviso-atualizar" class="aviso-atualizar" hidden>
+  <span>Há uma versão nova do jogo.</span>
+  <button id="btn-atualizar" class="btn ouro">Atualizar</button>
+</div>
 <script type="module" src="app.js"></script>
+<script type="module" src="pwa.js"></script>
 </body>
 </html>
