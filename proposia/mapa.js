@@ -398,10 +398,12 @@ export function criarMapa(canvas, cb) {
   const ctx = canvas.getContext('2d');
   let mapa = null, terreno = null, mundo = 1;
   const p = {x: 0, y: 0, dir: 1, andando: false, passo: 0, pulo: 0, olhar: 'frente'}; // posição em quadradinhos (centro dos pés)
+  const eu = {sinal: null, aceno: 0};
   let rotaAtual = null, alvo = null, teclas = new Set(), rodando = false, ultimo = 0, tempo = 0, cam = {x: 0, y: 0};
   let npcs = [], balao = null, perto = null, marcador = null, salvoEm = 0;
   const companheiroRastro = [];
 
+  const outros = new Map(); // colegas online neste mundo: k -> boneco na tela
   let arvores = [], nuvens = [], vinheta = null, dtQuadro = 0;
   function carregar(w, pos) {
     mundo = w; mapa = montar(w); terreno = desenharTerreno(mapa);
@@ -410,9 +412,15 @@ export function criarMapa(canvas, cb) {
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (mapa.g[y][x] === T.ARVORE)
       arvores.push({x, y, tipo: vizinhoDe(mapa, x, y, T.VALE) ? 't' : (w === 2 && mapa.variacao[y][x] < .4) ? 'o' : mapa.variacao[y][x] < .5 ? 'a' : 'b'});
     nuvens = Array.from({length: 7}, (_, i) => ({x: (i * 0.37 % 1) * W * Q, y: ((i * 0.61) % 1) * H * Q, r: 50 + (i * 37) % 40, v: 8 + (i * 5) % 9}));
-    const [sx, sy] = pos && mapa.livre(Math.floor(pos.x), Math.floor(pos.y)) ? [pos.x, pos.y] : [mapa.chegada[0] + .5, mapa.chegada[1] + .5];
-    p.x = sx; p.y = sy; rotaAtual = null; alvo = null; balao = null; companheiroRastro.length = 0;
+    const [sx, sy] = pos && mapa.livre(Math.floor(pos.x), Math.floor(pos.y)) ? [pos.x, pos.y] : chegar();
+    p.x = sx; p.y = sy; outros.clear(); eu.sinal = null; rotaAtual = null; alvo = null; balao = null; companheiroRastro.length = 0;
     criarGente(); centrar(true); perto = null; cb.perto && cb.perto(null); atualizarPerto();
+  }
+  // quem começa agora aparece perto da chegada, e não no mesmo ponto: uma turma inteira pode começar junto
+  function chegar() {
+    const [cx, cy] = mapa.chegada, l = [];
+    for (let y = cy - 1; y <= cy + 1; y++) for (let x = cx - 2; x <= cx + 2; x++) if (mapa.livre(x, y) && rota(mapa, [cx, cy], [x, y])) l.push([x + .5, y + .5]);
+    return l[Math.floor(Math.random() * l.length)] || [cx + .5, cy + .5];
   }
   function criarGente() {
     npcs = [];
@@ -468,15 +476,27 @@ export function criarMapa(canvas, cb) {
     virar(dx, dy);
   }
   // para onde o avatar olha: de costas subindo, de lado indo para os lados, de frente descendo
-  function virar(dx, dy) {
+  function virar(dx, dy, q = p) {
     if (Math.abs(dx) < .01 && Math.abs(dy) < .01) return;
-    p.olhar = Math.abs(dy) > Math.abs(dx) * 1.1 ? (dy < 0 ? 'costas' : 'frente') : 'lado';
+    q.olhar = Math.abs(dy) > Math.abs(dx) * 1.1 ? (dy < 0 ? 'costas' : 'frente') : 'lado';
   }
   function irPara(tx, ty, objeto) {
     const de = [Math.floor(p.x), Math.floor(p.y)];
     const r = rota(mapa, de, [tx, ty]);
     if (!r) return false;
     rotaAtual = r.slice(1).map(([x, y]) => [x + .5, y + .5]); alvo = objeto || null; return true;
+  }
+  // para ao lado do colega, e não em cima dele
+  function irAteColega(k) {
+    const o = outros.get(k); if (!o) return false;
+    const cx = Math.floor(o.ax), cy = Math.floor(o.ay);
+    const longe = (x, y) => Math.hypot(o.ax - x, o.ay - y), aqui = longe(p.x, p.y);
+    if (aqui > .8 && aqui < 1.6) return true;
+    const lugares = [];
+    for (let y = cy - 1; y <= cy + 1; y++) for (let x = cx - 2; x <= cx + 2; x++) if (mapa.livre(x, y) && longe(x + .5, y + .5) > .9) lugares.push([x, y]);
+    // de preferência ao lado, na mesma altura, para um não tapar o outro
+    const custo = ([x, y]) => Math.hypot(x + .5 - p.x, y + .5 - p.y) + 2 * Math.abs(y - cy) + longe(x + .5, y + .5);
+    return lugares.sort((a, b) => custo(a) - custo(b)).some(([x, y]) => irPara(x, y));
   }
   function irAoObjeto(o) { return irPara(o.porta[0], o.porta[1], o); }
 
@@ -518,11 +538,41 @@ export function criarMapa(canvas, cb) {
         if (livreEm(nx, ny) && Math.hypot(nx - n.casa[0], ny - n.casa[1]) < 2.5 && Math.hypot(nx - p.x, ny - p.y) > .6) { n.x = nx; n.y = ny; if (n.vx) n.dir = n.vx > 0 ? 1 : -1; } else { n.vx = 0; n.vy = 0; }
       }
     }
+    if (eu.aceno > 0) eu.aceno -= dt;
+    moverColegas(dt);
+    cb.andou && cb.andou(p.x, p.y);
     if (balao && (balao.ate < tempo)) balao = null;
     atualizarPerto();
     centrar(false);
     if (p.andando && tempo - salvoEm > 1.5) { salvoEm = tempo; cb.mudouPosicao && cb.mudouPosicao({w: mundo, x: p.x, y: p.y}); }
   }
+  // As posições dos colegas chegam aos poucos; o boneco anda em linha reta de uma até a outra.
+  function moverColegas(dt) {
+    const lista = cb.colegas ? cb.colegas() : new Map();
+    for (const k of outros.keys()) if (!lista.has(k) || lista.get(k).w !== mundo) outros.delete(k);
+    for (const [k, c] of lista) {
+      if (c.w !== mundo) continue;
+      let o = outros.get(k);
+      if (!o) outros.set(k, o = {x: c.x, y: c.y, ax: c.x, ay: c.y, v: 0, dir: 1, olhar: 'frente', passo: 0, pulo: 1, aceno: 0, andando: false, rastro: [], sinal: null});
+      o.nome = c.nome; o.visual = c.v;
+      if (c.x !== o.ax || c.y !== o.ay) {
+        o.ax = c.x; o.ay = c.y; const d = Math.hypot(o.ax - o.x, o.ay - o.y);
+        if (d > 5) { o.x = o.ax; o.y = o.ay; o.rastro.length = 0; } else o.v = d / .3; // um pouco mais que o intervalo entre os envios, para não engasgar
+      }
+      const ex = o.ax - o.x, ey = o.ay - o.y, d = Math.hypot(ex, ey);
+      o.andando = d > .01;
+      if (o.andando) {
+        const f = Math.min(1, o.v * dt / d); o.x += ex * f; o.y += ey * f;
+        if (Math.abs(ex) > .05) o.dir = ex > 0 ? 1 : -1; virar(ex, ey, o);
+        o.passo += dt * 11; o.rastro.push([o.x, o.y]); if (o.rastro.length > 22) o.rastro.shift();
+      }
+      if (o.pulo > 0) o.pulo = Math.max(0, o.pulo - dt * 2.4);
+      if (o.aceno > 0) o.aceno -= dt;
+    }
+  }
+  const SINAIS = {acenar: '👋', festa: '🎉', legal: '👍'};
+  function gesticular(q, g) { q.pulo = q.pulo || (g === 'legal' ? 0 : 1); if (SINAIS[g]) q.sinal = {ic: SINAIS[g], ate: tempo + 2.5}; if (g === 'acenar') q.aceno = 2.5; }
+  function pular() { if (p.pulo) return; p.pulo = 1; cb.pulou && cb.pulou(); }
   function atualizarPerto() {
     let melhor = null, md = 1.25;
     for (const o of mapa.objs) { const d = Math.hypot(o.porta[0] + .5 - p.x, o.porta[1] + .5 - p.y); if (d < md) { md = d; melhor = o; } }
@@ -562,7 +612,8 @@ export function criarMapa(canvas, cb) {
       }});
     }
     desenharPoeira(dtQuadro);
-    itens.push({y: p.y, f: () => desenharJogador()});
+    itens.push({y: p.y, f: () => desenharAvatar({...p, rastro: companheiroRastro, aceno: eu.aceno, sinal: eu.sinal}, cb.visual())});
+    for (const o of outros.values()) itens.push({y: o.y, f: () => desenharAvatar(o, cb.visualDe(o.visual), o.nome)});
     const x0 = cam.x / Q - 2, x1 = (cam.x + vw / escala) / Q + 2, y0 = cam.y / Q - 1, y1 = (cam.y + vh / escala) / Q + 3;
     for (const a of arvores) if (a.x > x0 && a.x < x1 && a.y > y0 && a.y < y1) itens.push({y: a.y + .8, f: () => desenharArvore(a)});
     itens.sort((a, b) => a.y - b.y).forEach(i => i.f());
@@ -678,17 +729,27 @@ export function criarMapa(canvas, cb) {
       ctx.fillStyle = `rgba(235,225,200,${.55 * (1 - k)})`; ctx.beginPath(); ctx.ellipse(d.x - k * 6, d.y - k * 6, 3 + k * 6, 2 + k * 3, 0, 0, 7); ctx.fill();
     }
   }
-  function desenharJogador() {
-    const v = cb.visual();
-    if (v.amigo && companheiroRastro.length) { const [ax, ay] = companheiroRastro[0]; emoji(ctx, v.amigo, ax * Q - p.dir * 4, ay * Q - 8 - Math.abs(Math.sin(tempo * 7)) * (p.andando ? 6 : 2), 20); }
+  // o aluno ou um colega online (com nome); v = {avatar, chapeu, amigo, cor}
+  function desenharAvatar(p, v, nome_) {
+    if (v.amigo && p.rastro.length) { const [ax, ay] = p.rastro[0]; emoji(ctx, v.amigo, ax * Q - p.dir * 4, ay * Q - 8 - Math.abs(Math.sin(tempo * 7)) * (p.andando ? 6 : 2), 20); }
     if (v.cor) { ctx.strokeStyle = v.cor; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(p.x * Q, p.y * Q + 2, 15, 6, 0, 0, 7); ctx.stroke(); }
     const base = 's_' + (v.avatar || 'menino');
     // usa a pose da direção (se a imagem já carregou); de frente e de costas não espelha
     const pose = p.olhar === 'frente' ? base + '.png' : base + '_' + p.olhar + '.png';
     const nome = pronta(imagem(pose)) ? pose : base + '.png';
     const dir = p.olhar === 'lado' ? p.dir : 1;
-    const topo = boneco(nome, p.x, p.y, 1.5, dir, {anda: p.andando ? p.passo : 0, pulo: p.pulo, passada: p.olhar === 'lado'});
+    const topo = boneco(nome, p.x, p.y, 1.5, dir, {anda: p.andando ? p.passo : 0, pulo: p.pulo, passada: p.olhar === 'lado', aceno: p.aceno});
     if (v.chapeu && topo) emoji(ctx, v.chapeu, topo.x + (p.olhar === 'lado' ? p.dir * 2 : 0), topo.y - 3, 22);
+    if (nome_) {
+      ctx.font = 'bold 12px "Segoe UI",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const lw = ctx.measureText(nome_).width + 12; ctx.fillStyle = 'rgba(0,70,140,.85)';
+      ctx.beginPath(); ctx.roundRect(p.x * Q - lw / 2, p.y * Q + 9, lw, 17, 8); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(nome_, p.x * Q, p.y * Q + 18);
+    }
+    if (p.sinal && p.sinal.ate > tempo) {
+      const sy = p.y * Q - 1.5 * Q - 34 - Math.sin(tempo * 5) * 3;
+      ctx.fillStyle = '#fffdf6'; ctx.strokeStyle = '#00643c'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(p.x * Q, sy, 16, 0, 7); ctx.fill(); ctx.stroke(); emoji(ctx, p.sinal.ic, p.x * Q, sy + 1, 18);
+    }
   }
   function falar(texto, x, y) {
     ctx.font = '13px "Segoe UI",sans-serif';
@@ -716,7 +777,7 @@ export function criarMapa(canvas, cb) {
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     if (TECLAS.includes(k)) { teclas.add(k); e.preventDefault(); }
     if ((k === 'Enter' || k === ' ') && perto) { e.preventDefault(); cb.acao && cb.acao(perto.obj); }
-    else if (k === ' ' && !p.pulo) { e.preventDefault(); p.pulo = 1; } // espaço longe de tudo: pulinho
+    else if (k === ' ') { e.preventDefault(); pular(); } // espaço longe de tudo: pulinho
   });
   window.addEventListener('keyup', e => { const k = e.key.length === 1 ? e.key.toLowerCase() : e.key; teclas.delete(k); });
   window.addEventListener('blur', () => teclas.clear());
@@ -726,7 +787,9 @@ export function criarMapa(canvas, cb) {
     const wx = (e.clientX - r.left) / escala + cam.x, wy = (e.clientY - r.top) / escala + cam.y;
     const tx = Math.floor(wx / Q), ty = Math.floor(wy / Q);
     // tocou no próprio boneco: pulinho
-    if (Math.abs(p.x * Q - wx) < 16 && wy < p.y * Q + 6 && wy > p.y * Q - 1.5 * Q) { if (!p.pulo) p.pulo = 1; return; }
+    if (Math.abs(p.x * Q - wx) < 16 && wy < p.y * Q + 6 && wy > p.y * Q - 1.5 * Q) { pular(); return; }
+    // tocou num colega: vai até ele
+    for (const [k, o] of outros) if (Math.abs(o.x * Q - wx) < 18 && wy < o.y * Q + 26 && wy > o.y * Q - 1.5 * Q) { irAteColega(k); return; }
     // tocou numa pessoa ou criatura?
     for (const n of npcs) if (Math.abs(n.x * Q - wx) < 18 && wy < n.y * Q + 6 && wy > n.y * Q - (n.tipo === 'criatura' || n.criatura ? .95 : 1.55) * Q - (n.tipo === 'guia' ? 28 : 0)) { conversar(n); return; }
     // tocou num prédio (ou no nome dele)?
@@ -748,7 +811,9 @@ export function criarMapa(canvas, cb) {
     n.pulo = 1; if (n.tipo === 'pessoa') n.aceno = 1.2;
   }
   return {
-    carregar, iniciar, parar, irAoObjeto,
+    carregar, iniciar, parar, irAoObjeto, irAteColega,
+    gesto(g) { eu.pulo = p.pulo; gesticular(eu, g); p.pulo = eu.pulo; },
+    gestoDe(k, g) { const o = outros.get(k); if (o) gesticular(o, g); },
     segurar(k, sim) { if (sim) teclas.add(k); else teclas.delete(k); },
     get mundo() { return mundo; }, get mapa() { return mapa; }, get pos() { return {w: mundo, x: p.x, y: p.y}; },
     marcar(o) { marcador = o; }, conversar, medir: () => { medir(); centrar(true); },

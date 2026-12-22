@@ -101,6 +101,64 @@ test('aluno entra e sai de uma turma', async () => {
   assert.equal((await api('PUT', '/progresso/turma', {codigo: a.codigo, corpo: {turma: null}})).turma, null);
 });
 
+// ---------- sala de encontro ----------
+async function entrarNaSala(codigo, w = 1, x = 5) {
+  const {sala, ingresso} = await api('POST', '/sala', {codigo});
+  const caminho = `/sala/${sala}?ingresso=${ingresso}`;
+  const ws = new WebSocket((await worker.url).href.replace('http', 'ws').replace(/\/$/, '') + caminho);
+  const recebidas = [], j = {ws, recebidas, caminho, fim: null, mandar: m => ws.send(JSON.stringify(m))};
+  ws.addEventListener('message', e => recebidas.push(JSON.parse(e.data)));
+  ws.addEventListener('close', e => { j.fim = e.code; });
+  await new Promise((ok, erro) => { ws.addEventListener('open', ok); ws.addEventListener('error', erro); });
+  j.mandar({t: 'mundo', w, x, y: 5, v: {avatar: 'menina', chapeu: 'bone', amigo: '<b>oi', cor: null}});
+  await ate(() => recebidas.some(m => m.t === 'todos'));
+  return j;
+}
+async function ate(f) { for (let i = 0; i < 100; i++) { if (f()) return; await new Promise(r => setTimeout(r, 20)); } assert.fail('não aconteceu: ' + f); }
+const ultima = (j, t) => j.recebidas.findLast(m => m.t === t);
+
+test('colegas da mesma turma se veem, andam e acenam; outra turma não vê nada', async () => {
+  const {turma} = await professorComTurma(), {turma: outra} = await professorComTurma();
+  const [a, b, c] = await Promise.all([novoAluno('Ana', turma.codigo), novoAluno('Bia', turma.codigo), novoAluno('Caio', outra.codigo)]);
+  const A = await entrarNaSala(a.codigo), C = await entrarNaSala(c.codigo), B = await entrarNaSala(b.codigo);
+  const [ana] = ultima(B, 'todos').l;
+  assert.deepEqual({...ana, k: ''}, {k: '', nome: 'Ana', w: 1, x: 5, y: 5, v: {avatar: 'menina', chapeu: 'bone', amigo: null, cor: null}});
+  await ate(() => ultima(A, 'chegou')?.nome === 'Bia');
+  B.mandar({t: 'anda', x: 7.5, y: 8}); await ate(() => ultima(A, 'anda')?.x === 7.5);
+  B.mandar({t: 'gesto', g: 'palavrão'}); B.mandar({t: 'anda', x: -1, y: 'z'}); B.mandar({t: 'gesto', g: 'acenar'});
+  await ate(() => ultima(A, 'gesto')); assert.equal(ultima(A, 'gesto').g, 'acenar');
+  // em outro mundo o colega continua na lista, mas os passos não são repassados
+  B.mandar({t: 'mundo', w: 2, x: 1, y: 1, v: {}}); await ate(() => ultima(A, 'chegou').w === 2);
+  B.mandar({t: 'anda', x: 3, y: 3}); B.ws.close(); await ate(() => ultima(A, 'saiu'));
+  assert.equal(ultima(A, 'anda').x, 7.5);
+  assert.deepEqual(C.recebidas, [{t: 'todos', l: []}]);
+  A.ws.close(); C.ws.close();
+});
+
+test('a sala exige turma e ingresso de uso único', async () => {
+  const {turma} = await professorComTurma(), a = await novoAluno('Hugo', turma.codigo), b = await novoAluno('Iara');
+  assert.equal((await api('POST', '/sala', {codigo: b.codigo})).status, 409);
+  assert.equal((await api('POST', '/sala', {codigo: turma.codigo})).status, 401);
+  const A = await entrarNaSala(a.codigo);
+  const status = c => new Promise(ok => { const ws = new WebSocket(A.ws.url.replace(/ingresso=.*/, 'ingresso=' + c)); ws.addEventListener('open', () => ok('abriu')); ws.addEventListener('error', () => ok('recusou')); });
+  assert.equal(await status(A.caminho.split('=')[1]), 'recusou'); assert.equal(await status('inventado'), 'recusou');
+  A.ws.close();
+});
+
+test('sai da sala quem perde a turma, abre o jogo em outro aparelho ou manda mensagens demais', async () => {
+  const {prof, turma} = await professorComTurma();
+  const [a, b, c] = [await novoAluno('Ana', turma.codigo), await novoAluno('Bia', turma.codigo), await novoAluno('Caio', turma.codigo)];
+  const A = await entrarNaSala(a.codigo), B = await entrarNaSala(b.codigo), C = await entrarNaSala(c.codigo);
+  const A2 = await entrarNaSala(a.codigo); await ate(() => A.fim === 4000);
+  assert.deepEqual(ultima(A2, 'todos').l.map(x => x.nome).sort(), ['Bia', 'Caio']);
+  for (let i = 0; i < 60; i++) C.mandar({t: 'anda', x: i, y: 1});
+  await ate(() => C.fim === 4008);
+  const {alunos} = await api('GET', '/professor/turmas/' + turma.id, {codigo: prof.codigo});
+  await api('DELETE', `/professor/turmas/${turma.id}/alunos/${alunos.find(x => x.nome === 'Bia').id}`, {codigo: prof.codigo});
+  await ate(() => B.fim === 4001); await ate(() => A2.recebidas.filter(m => m.t === 'saiu').length === 2);
+  await api('DELETE', '/professor/turmas/' + turma.id, {codigo: prof.codigo}); await ate(() => A2.fim === 4001);
+});
+
 test('limita a criação de contas em massa', async () => {
   const s = await Promise.all(Array.from({length: 130}, (_, i) => novoAluno('L' + i)));
   assert.ok(s.some(r => r.status === 429));
