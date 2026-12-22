@@ -60,9 +60,17 @@ assert.equal(srv.conta.estado.xp, 80); assert.equal(B.st.xp, 80);
 const antes = srv.puts; B.st.pos = {w: 1, x: 5}; await B.nuvem.sincronizar(); assert.equal(srv.puts, antes);
 // código renovado pelo professor: junta com o que ficou no aparelho
 srv.cair = 'antes'; ganhar(B, 2); await B.nuvem.sincronizar(); srv.cair = null;
-B.nuvem.entrar('DDDD-EEEE-FFFF', await B.nuvem.buscar('DDDD-EEEE-FFFF')); await B.nuvem.sincronizar();
+B.nuvem.entrar('DDDD-EEEE-FFFF', await B.nuvem.buscar('DDDD-EEEE-FFFF'), B.st); await B.nuvem.sincronizar();
 assert.equal(srv.conta.estado.xp, 90);
+// abrir outra jornada no meio de um envio não mistura as duas, e a primeira continua de onde parou
+{
+  const deB = B.st; ganhar(B, 2); const envio = B.nuvem.sincronizar();
+  B.nuvem.usar('bia'); B.st = E.newState({id: 'bia', name: 'Bia', turma: ''}); await envio;
+  assert.equal(B.st.xp, 0); assert.equal(B.nuvem.info(), null);
+  B.nuvem.usar('ana'); B.st = deB; await B.nuvem.sincronizar({puxar: true});
+  assert.deepEqual([B.st.xp, srv.conta.estado.xp, B.nuvem.info().situacao], [100, 100, 'salvo']);
+}
 // conta apagada ou código trocado: o jogo local continua
 srv.conta = null; ganhar(B, 2); await B.nuvem.sincronizar();
-assert.equal(B.nuvem.info().situacao, 'invalido'); assert.equal(B.st.xp, 100);
+assert.equal(B.nuvem.info().situacao, 'invalido'); assert.equal(B.st.xp, 110);
 console.log('Nuvem ok: junção, dois aparelhos, falta de internet e troca de código.');

@@ -63,3 +63,7 @@ Na frente de cada um dos 34 lugares fica um guia: o personagem da lição (cada 
 - `js/nuvem.js`: envia o progresso, junta o de dois aparelhos e guarda para depois quando falta internet.
 - `professor.html`, `professor.js`: painel do professor.
 - O servidor fica em `../proposia-servidor`; o README de lá explica como publicar.
+
+## Várias jornadas no mesmo aparelho
+
+`js/jornadas.js` guarda cada aluno em uma chave própria do navegador (`proposia_jornada:<id>`, e `proposia_nuvem:<id>` para a conta). A tela inicial lista todas, e "Trocar de jornada", em "Meu progresso", volta para ela. A jornada única das versões antigas (`proposia_v1`) é convertida na primeira abertura. Teste: `node proposia/tests/jornadas.mjs`.
