@@ -5,6 +5,7 @@ import {ESCOLA} from './js/escola.js';
 import {EXPLICA, GUIA_PERSONAGEM} from './js/explicacoes.js';
 import {criarMapa} from './mapa.js';
 import {criarMusica, FAIXAS} from './musica.js';
+import {criarNuvem} from './js/nuvem.js';
 
 const CHAVE = 'proposia_v1';
 const $ = id => document.getElementById(id);
@@ -43,10 +44,44 @@ let usouDica = false;
 let antes = null;       // domínio antes da missão (para o resultado)
 
 // ---------- salvar / carregar ----------
-function salvar() { try { localStorage.setItem(CHAVE, JSON.stringify(st)); } catch (e) { /* armazenamento cheio ou bloqueado */ } }
+function gravarNoAparelho() { try { localStorage.setItem(CHAVE, JSON.stringify(st)); } catch (e) { /* armazenamento cheio ou bloqueado */ } }
+function salvar() { gravarNoAparelho(); nuvem.agendar(); }
 function carregar() {
   try { const s = JSON.parse(localStorage.getItem(CHAVE)); if (s && s.v === 1 && s.student) return s; } catch (e) {}
   return null;
+}
+
+// ---------- nuvem ----------
+const nuvem = criarNuvem({
+  ler: () => st || carregar(),
+  trocar: novo => { st = novo; gravarNoAparelho(); },
+  mudou: () => { if (!st) return; atualizarHud(); if ($('tela-perfil').classList.contains('ativa')) cartaoNuvem(); },
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') nuvem.sincronizar({sobreviver: true}); else nuvem.sincronizar({puxar: true});
+});
+window.addEventListener('online', () => nuvem.sincronizar({puxar: true}));
+
+// Antes de trocar de aluno neste aparelho, garante que a jornada atual chegou à nuvem.
+async function largarConta() {
+  if (!nuvem.info()) return true;
+  await nuvem.sincronizar();
+  if (['offline', 'pendente'].includes(nuvem.info().situacao)) {
+    toast('A jornada de ' + carregar().student.name + ' ainda não foi para a nuvem. Conecte à internet primeiro.');
+    return false;
+  }
+  nuvem.sair(); return true;
+}
+async function ocupado(botao, acao) {
+  botao.disabled = true;
+  try { return await acao(); } finally { botao.disabled = false; }
+}
+let depoisDoCodigo = null;
+function telaCodigo(codigo, depois) { $('codigo-novo').textContent = codigo; depoisDoCodigo = depois; mostrar('tela-codigo'); }
+$('btn-codigo-ok').addEventListener('click', () => depoisDoCodigo());
+$('btn-copiar-codigo').addEventListener('click', () => copiar($('codigo-novo').textContent));
+async function copiar(t) {
+  try { await navigator.clipboard.writeText(t); toast('Código copiado.'); } catch (e) { toast('Não consegui copiar. Anote o código no caderno.'); }
 }
 
 // ---------- telas ----------
@@ -83,23 +118,57 @@ function telaInicio() {
   corFundo(1);
   const s = carregar();
   $('continuar-box').hidden = !s;
+  $('nuvem-turma').hidden = $('codigo-box').hidden = $('link-professor').hidden = !nuvem.ativa;
+  $('codigo-confirma').hidden = true;
   if (s) $('nome-salvo').textContent = s.student.name;
   mostrar('tela-inicio');
 }
-$('btn-comecar').addEventListener('click', () => {
+$('btn-comecar').addEventListener('click', () => ocupado($('btn-comecar'), async () => {
   const nome = $('nome').value.trim();
   if (!nome) { $('nome').focus(); toast('Escreva o seu nome para começar.'); return; }
-  const turma = $('turma').value.trim();
-  st = E.newState({id: nome.toLowerCase() + '-' + Date.now().toString(36), name: nome, turma});
-  st.avatar = avatarEscolhido;
-  salvar(); mundoAtual = 1; telaMapa();
-});
+  if (!await largarConta()) return;
+  const turma = $('turma').value.trim(), codigoTurma = $('codigo-turma').value.trim();
+  const novo = E.newState({id: nome.toLowerCase() + '-' + Date.now().toString(36), name: nome, turma});
+  novo.avatar = avatarEscolhido;
+  let codigo = null;
+  if (nuvem.ativa && codigoTurma) {
+    try { codigo = await nuvem.criar(novo, codigoTurma); } catch (e) {
+      if (e.status !== 0) { toast(e.message); return; }
+      toast('Sem internet: a jornada começa só neste aparelho. Entre na turma depois, em Meu progresso.');
+    }
+  }
+  st = novo; salvar(); mundoAtual = 1;
+  if (codigo) telaCodigo(codigo, telaMapa); else telaMapa();
+}));
+$('codigo-turma').addEventListener('keydown', e => { if (e.key === 'Enter') $('btn-comecar').click(); });
+
+// entrar com o código em outro aparelho
+let codigoConferido = null;
+function entrarNaJornada() {
+  const {codigo, r} = codigoConferido;
+  nuvem.entrar(codigo, r); $('codigo-aluno').value = ''; continuar();
+}
+$('btn-codigo').addEventListener('click', () => ocupado($('btn-codigo'), async () => {
+  const codigo = $('codigo-aluno').value.trim();
+  if (!codigo) { $('codigo-aluno').focus(); return; }
+  try { codigoConferido = {codigo, r: await nuvem.buscar(codigo)}; } catch (e) { toast(e.message); return; }
+  const aqui = carregar(), mesmo = aqui && aqui.student.id === codigoConferido.r.estado.student.id;
+  if (!mesmo && aqui) {
+    if (!nuvem.info() || nuvem.info().situacao === 'invalido') { $('codigo-confirma-nome').textContent = aqui.student.name; $('codigo-confirma').hidden = false; return; }
+    if (!await largarConta()) return;
+  }
+  entrarNaJornada();
+}));
+$('codigo-aluno').addEventListener('keydown', e => { if (e.key === 'Enter') $('btn-codigo').click(); });
+$('btn-codigo-nao').addEventListener('click', () => { $('codigo-confirma').hidden = true; });
+$('btn-codigo-sim').addEventListener('click', () => { nuvem.sair(); entrarNaJornada(); });
 let avatarEscolhido = 'menina';
 document.querySelectorAll('.av-op').forEach(b => b.addEventListener('click', () => {
   avatarEscolhido = b.dataset.av; document.querySelectorAll('.av-op').forEach(x => x.classList.toggle('ativo', x === b));
 }));
 $('nome').addEventListener('keydown', e => { if (e.key === 'Enter') $('btn-comecar').click(); });
-$('btn-continuar').addEventListener('click', () => { st = carregar(); if (st) { mundoAtual = st.pos && st.pos.w ? st.pos.w : mundoMaisAlto(); telaMapa(); } });
+function continuar() { st = carregar(); if (st) { mundoAtual = st.pos && st.pos.w ? st.pos.w : mundoMaisAlto(); telaMapa(); } }
+$('btn-continuar').addEventListener('click', () => { continuar(); nuvem.sincronizar({puxar: true}); });
 
 function mundoMaisAlto() { let w = 1; for (const m of WORLDS) if (E.portalOpen(st, m.id)) w = m.id; return w; }
 
@@ -564,6 +633,52 @@ function telaLoja() {
 $('btn-sair-loja').addEventListener('click', () => telaMapa());
 
 // ---------- perfil ----------
+const SITUACAO = {
+  salvo: '✅ Tudo guardado na nuvem.', pendente: '⏳ Enviando as últimas mudanças...',
+  offline: '📴 Sem conexão com o servidor. O progresso está guardado neste aparelho e será enviado quando a internet voltar.',
+};
+function cartaoNuvem() {
+  const box = $('perfil-nuvem'), i = nuvem.info(); box.hidden = !nuvem.ativa; if (box.hidden) return;
+  if (box.contains(document.activeElement) && document.activeElement.value) return; // não apaga o que está sendo digitado
+  box.replaceChildren(el('b', null, '☁️ Jornada na nuvem'));
+  const botao = (cls, txt, acao) => {
+    const b = el('button', 'btn ' + cls, txt);
+    b.addEventListener('click', () => ocupado(b, async () => { try { await acao(b); } catch (e) { toast(e.message); } }));
+    return b;
+  };
+  const campo = (rotulo, exemplo, id) => {
+    const l = el('label', null, rotulo), c = el('input'); l.htmlFor = c.id = id; c.maxLength = 20; c.autocomplete = 'off'; c.placeholder = exemplo; box.append(l, c); return c;
+  };
+  if (!i) {
+    box.append(el('p', 'nota', 'Hoje o seu progresso está só neste aparelho. Na nuvem, você continua de qualquer lugar com um código. Seu nome e seu progresso ficam guardados na internet e, se você entrar em uma turma, o professor consegue ver. Se você é criança, combine antes com um responsável.'));
+    const t = campo('Código da turma (opcional)', 'Ex.: T-7K3M9P', 'perfil-turma');
+    box.append(botao('ouro', '☁️ Guardar na nuvem', async () => telaCodigo(await nuvem.criar(st, t.value.trim()), telaPerfil)));
+    return;
+  }
+  if (i.situacao === 'invalido') {
+    box.append(el('p', null, 'O código deste aparelho não vale mais. O jogo continua salvo aqui. Se o professor passou um código novo, digite abaixo.'));
+    const c = campo('Código novo', 'Ex.: 7K3M-92QX-HB4T', 'perfil-codigo');
+    box.append(botao('ouro', '🔑 Usar o código novo', async () => {
+      const r = await nuvem.buscar(c.value);
+      if (r.estado.student.id !== st.student.id) { toast('Este código é da jornada de outro aluno.'); return; }
+      nuvem.entrar(c.value, r); nuvem.sincronizar(); c.value = ''; telaPerfil();
+    }), botao('claro', 'Jogar só neste aparelho', () => { nuvem.sair(); telaPerfil(); }));
+    return;
+  }
+  box.append(el('p', 'nota', SITUACAO[i.situacao]), el('p', null, 'Seu código (não mostre para outras pessoas):'), el('div', 'codigo', i.codigo));
+  box.append(botao('claro pequeno', 'Copiar', () => copiar(i.codigo)));
+  if (i.turma) {
+    box.append(el('p', null, `Turma: ${i.turma.nome}`), botao('claro pequeno', 'Sair da turma', async () => { await nuvem.trocarTurma(null); telaPerfil(); }));
+  } else {
+    const t = campo('Entrar em uma turma', 'Ex.: T-7K3M9P', 'perfil-turma');
+    box.append(botao('claro', 'Entrar na turma', async () => { if (!t.value.trim()) return; await nuvem.trocarTurma(t.value.trim()); t.value = ''; toast('Você entrou na turma ' + nuvem.info().turma.nome + '.'); telaPerfil(); }));
+  }
+  let certeza = false;
+  box.append(botao('claro pequeno', 'Apagar da nuvem', async b => {
+    if (!certeza) { certeza = true; b.textContent = 'Toque de novo para apagar da nuvem'; return; }
+    await nuvem.apagarConta(); toast('Apagado da nuvem. A jornada continua neste aparelho.'); telaPerfil();
+  }));
+}
 function telaPerfil() {
   const dom = SKILLS.filter(s => E.level(E.mastery(st, s.id)) === 'dominada').length;
   const res = $('perfil-resumo'); res.replaceChildren();
@@ -584,13 +699,18 @@ function telaPerfil() {
     box.append(c);
   }
   $('apagar-confirma').hidden = true;
+  cartaoNuvem();
   mostrar('tela-perfil');
 }
 $('btn-sair-perfil').addEventListener('click', () => telaMapa());
-$('btn-apagar').addEventListener('click', () => { $('apagar-confirma').hidden = false; });
+$('btn-apagar').addEventListener('click', () => {
+  const i = nuvem.info();
+  $('apagar-nuvem').textContent = !i ? '' : i.situacao === 'salvo' ? `Na nuvem ele continua guardado, com o código ${i.codigo}.` : 'As últimas mudanças ainda não foram para a nuvem.';
+  $('apagar-confirma').hidden = false;
+});
 $('btn-apagar-nao').addEventListener('click', () => { $('apagar-confirma').hidden = true; });
 $('btn-apagar-sim').addEventListener('click', () => {
-  localStorage.removeItem(CHAVE); st = null; $('nome').value = ''; $('turma').value = ''; telaInicio();
+  nuvem.sair(); localStorage.removeItem(CHAVE); st = null; $('nome').value = ''; $('turma').value = ''; telaInicio();
 });
 
 telaInicio();

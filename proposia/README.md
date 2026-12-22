@@ -6,7 +6,7 @@ O jogo tem 4 mundos (Proposia, Colinas e Vales, Rio do Raciocínio, Canteiro de 
 
 ## Como jogar
 
-Abra https://andrefereira.github.io/Jogos/proposia/ (ou o cartão "Jornada em Proposia" na página das lições). O progresso fica salvo no próprio navegador.
+Abra https://andrefereira.github.io/Jogos/proposia/ (ou o cartão "Jornada em Proposia" na página das lições). O progresso fica salvo no próprio navegador e, com o servidor ligado, também na nuvem.
 
 Para rodar no computador, sirva a pasta do repositório com um servidor simples (por exemplo `python -m http.server`) e abra `/proposia/`. Abrir o `index.html` direto com dois cliques não funciona, porque o jogo usa módulos JavaScript.
 
@@ -31,6 +31,7 @@ Precisa de Node.js.
 
 ```
 node proposia/tests/run.mjs      # testes completos
+node proposia/tests/nuvem.mjs    # progresso na nuvem
 node proposia/tests/smoke.mjs    # gera muitas questões de cada gerador
 node proposia/tests/amostra.mjs 1 8 22   # mostra exemplos das habilidades indicadas
 ```
@@ -55,3 +56,10 @@ O Proposia pode ser instalado como aplicativo e funciona sem internet depois da 
 ## Guias na porta dos lugares
 
 Na frente de cada um dos 34 lugares fica um guia: o personagem da lição (cada personagem aparece uma vez só por mundo, conforme `GUIA_PERSONAGEM` em `js/explicacoes.js`) ou, nos demais lugares, um pergaminho-proposição (💡 sobre a cabeça enquanto o aluno ainda não ouviu a explicação). Ao chegar perto ele chama o aluno; tocando nele (ou no botão "💡 Explicação" do painel) abre um quadro com a regra, um exemplo e o erro comum, além dos botões "Treinar agora" e "Aula completa". Os textos estão em `js/explicacoes.js` e resumem as lições da apostila. A posição do guia é calculada por `lugarDoGuia` em `js/mapas.js`.
+
+## Nuvem e painel do professor
+
+- `js/nuvem_config.js`: endereço do servidor. Vazio, o jogo guarda tudo só no aparelho e esconde códigos, turmas e painel.
+- `js/nuvem.js`: envia o progresso, junta o de dois aparelhos e guarda para depois quando falta internet.
+- `professor.html`, `professor.js`: painel do professor.
+- O servidor fica em `../proposia-servidor`; o README de lá explica como publicar.

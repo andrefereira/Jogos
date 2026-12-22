@@ -33,17 +33,35 @@
       </div>
       <label for="turma">Turma (opcional)</label>
       <input id="turma" maxlength="24" autocomplete="off" placeholder="Ex.: 6º ano A">
+      <div id="nuvem-turma" class="campo" hidden>
+        <label for="codigo-turma">Código da turma (se o professor passou um)</label>
+        <input id="codigo-turma" maxlength="12" autocomplete="off" autocapitalize="characters" placeholder="Ex.: T-7K3M9P">
+        <p class="nota">Com o código, seu nome e seu progresso ficam guardados na internet e o professor consegue ver. Use só o primeiro nome ou um apelido e, se você é criança, combine antes com um responsável.</p>
+      </div>
       <button id="btn-comecar" class="btn ouro">▶ Começar</button>
     </div>
     <div id="continuar-box" class="cartao" hidden>
       <p>Você já tem uma jornada salva como <b id="nome-salvo"></b>.</p>
       <button id="btn-continuar" class="btn ouro">▶ Continuar</button>
     </div>
+    <div id="codigo-box" class="cartao" hidden>
+      <label for="codigo-aluno">Já joga em outro aparelho? Digite o seu código</label>
+      <input id="codigo-aluno" maxlength="20" autocomplete="off" autocapitalize="characters" placeholder="Ex.: 7K3M-92QX-HB4T">
+      <button id="btn-codigo" class="btn claro">🔑 Entrar com o código</button>
+      <div id="codigo-confirma" hidden>
+        <p><b>Atenção:</b> este aparelho tem a jornada de <b id="codigo-confirma-nome"></b>, que não está na nuvem. Se continuar, ela será apagada.</p>
+        <div class="linha">
+          <button class="btn claro" id="btn-codigo-nao">Não</button>
+          <button class="btn vermelho" id="btn-codigo-sim">Continuar mesmo assim</button>
+        </div>
+      </div>
+    </div>
     <div id="instalar-box" class="cartao instalar" hidden>
       <p><b>📲 Instale o Proposia</b> no celular, tablet ou computador. Ele abre como um aplicativo e funciona mesmo sem internet.</p>
       <button id="btn-instalar" class="btn ouro" hidden>📲 Instalar o jogo</button>
       <p id="dica-ios" class="dica-ios" hidden>No iPhone ou iPad: toque em <b>Compartilhar</b> <span aria-hidden="true">⬆️</span> e depois em <b>Adicionar à Tela de Início</b>.</p>
     </div>
+    <a id="link-professor" class="link-volta" href="professor.html" hidden>👩‍🏫 Sou professor</a>
     <a class="link-volta" href="../index.html">← Voltar às lições</a>
   </section>
 
@@ -191,6 +209,18 @@
     </div>
   </section>
 
+  <!-- CÓDIGO DO ALUNO -->
+  <section id="tela-codigo" class="tela">
+    <h1 class="titulo">Este é o seu <span>código</span></h1>
+    <div class="cartao centro">
+      <div class="codigo" id="codigo-novo"></div>
+      <button class="btn claro pequeno" id="btn-copiar-codigo">Copiar</button>
+      <p>Anote no caderno. Com ele você continua a sua jornada em qualquer celular ou computador.</p>
+      <p>Não mostre para outras pessoas: quem tem o código entra na sua conta.</p>
+      <button class="btn ouro" id="btn-codigo-ok">Já anotei ▶</button>
+    </div>
+  </section>
+
   <!-- PERFIL -->
   <section id="tela-perfil" class="tela">
     <header class="barra-missao">
@@ -199,12 +229,13 @@
       <span></span>
     </header>
     <div class="cartao" id="perfil-resumo"></div>
+    <div class="cartao" id="perfil-nuvem" hidden></div>
     <div id="perfil-mundos"></div>
     <div class="cartao aviso">
       <p>Quer começar do zero ou passar o jogo para outro aluno?</p>
       <button class="btn vermelho" id="btn-apagar">Apagar meu progresso</button>
       <div id="apagar-confirma" hidden>
-        <p><b>Tem certeza?</b> Todo o progresso deste aparelho será apagado.</p>
+        <p><b>Tem certeza?</b> Todo o progresso deste aparelho será apagado. <span id="apagar-nuvem"></span></p>
         <div class="linha">
           <button class="btn claro" id="btn-apagar-nao">Não</button>
           <button class="btn vermelho" id="btn-apagar-sim">Sim, apagar</button>
