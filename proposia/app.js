@@ -6,6 +6,7 @@ import {EXPLICA, GUIA_PERSONAGEM} from './js/explicacoes.js';
 import {criarMapa} from './mapa.js';
 import {criarMusica, FAIXAS} from './musica.js';
 import {criarNuvem} from './js/nuvem.js';
+import {criarEncontro} from './js/encontro.js';
 import {armazemDoNavegador, criarJornadas} from './js/jornadas.js';
 
 const armazem = armazemDoNavegador(), jornadas = criarJornadas(armazem);
@@ -51,12 +52,36 @@ function salvar() { jornadas.gravar(st); nuvem.agendar(); }
 const nuvem = criarNuvem({
   armazem, ler: () => st,
   trocar: novo => { st = novo; jornadas.gravar(st); },
-  mudou: () => { if (!st) return; atualizarHud(); if ($('tela-perfil').classList.contains('ativa')) cartaoNuvem(); },
+  mudou: () => { if (!st) return; encontro.conferir(); atualizarHud(); if ($('tela-perfil').classList.contains('ativa')) cartaoNuvem(); },
 });
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') nuvem.sincronizar({sobreviver: true}); else nuvem.sincronizar({puxar: true});
+  if (document.visibilityState === 'hidden') { nuvem.sincronizar({sobreviver: true}); encontro.sair(); }
+  else { nuvem.sincronizar({puxar: true}); if ($('tela-mapa').classList.contains('ativa')) aparecer(); }
 });
 window.addEventListener('online', () => nuvem.sincronizar({puxar: true}));
+
+// ---------- colegas online ----------
+const encontro = criarEncontro({conta: () => nuvem.info(), mudou: () => barraColegas(), gesto: (k, g) => { if (mapa) mapa.gestoDe(k, g); }});
+function aparecer() {
+  const {w, x, y} = mapa.pos, eq = st.equipped || {};
+  encontro.entrar(w, x, y, {avatar: st.avatar || 'menino', chapeu: eq.chapeu || null, amigo: eq.amigo || null, cor: eq.cor || null});
+  barraColegas();
+}
+function barraColegas() {
+  const l = [...encontro.colegas.values()], aqui = c => mapa && c.w === mapa.mundo;
+  $('colegas').hidden = !l.length; $('gestos').hidden = !l.some(aqui);
+  l.sort((a, b) => aqui(b) - aqui(a) || a.nome.localeCompare(b.nome, 'pt-BR'));
+  $('colegas-lista').replaceChildren(...l.map(c => {
+    const b = el('button', 'colega' + (aqui(c) ? ' aqui' : '')), onde = aqui(c) ? 'ir até' : c.w ? WORLDS[c.w - 1].nome : 'fora do mapa';
+    b.append(el('b', null, c.nome), el('small', null, onde));
+    b.addEventListener('click', () => {
+      if (!aqui(c)) toast(c.w ? `${c.nome} está em ${WORLDS[c.w - 1].nome}. Vá pelo portal!` : `${c.nome} está fora do mapa agora.`);
+      else if (!mapa.irAteColega(c.k)) toast('Não achei um caminho até ' + c.nome + '.');
+    });
+    return b;
+  }));
+}
+document.querySelectorAll('#gestos button').forEach(b => b.addEventListener('click', () => { mapa.gesto(b.dataset.g); encontro.gesto(b.dataset.g); }));
 
 async function ocupado(botao, acao) {
   botao.disabled = true;
@@ -101,7 +126,7 @@ function atualizarHud() {
 
 // ---------- início ----------
 function telaInicio() {
-  corFundo(1); st = null;
+  corFundo(1); st = null; encontro.sair();
   $('nome').value = $('turma').value = $('codigo-turma').value = $('codigo-aluno').value = '';
   listarJornadas();
   $('nuvem-turma').hidden = $('codigo-box').hidden = $('link-professor').hidden = !nuvem.ativa;
@@ -192,11 +217,12 @@ function infoObjeto(o) {
   if (o.tipo === 'portal') { const d = WORLDS[o.para - 1]; return {nome: '→ ' + d.nome, trancado: !E.portalOpen(st, o.para), icone: '🌀'}; }
   return {nome: ''};
 }
-function visual() {
-  const it = id => ITENS.find(i => i.id === id); const eq = st.equipped || {};
-  return {avatar: st.avatar || 'menino', chapeu: eq.chapeu && it(eq.chapeu) ? it(eq.chapeu).ic : null,
-    amigo: eq.amigo && it(eq.amigo) ? it(eq.amigo).ic : null, cor: eq.cor && it(eq.cor) ? it(eq.cor).cor : null};
+// v = {avatar, chapeu, amigo, cor}: ids da loja. Só o que está no catálogo aparece, também quando vem de um colega.
+function visualDe(v) {
+  const it = (slot, campo) => { const i = ITENS.find(x => x.id === v[slot] && x.slot === slot); return i ? i[campo] : null; };
+  return {avatar: v.avatar === 'menina' ? 'menina' : 'menino', chapeu: it('chapeu', 'ic'), amigo: it('amigo', 'ic'), cor: it('cor', 'cor')};
 }
+const visual = () => visualDe({...st.equipped, avatar: st.avatar});
 function acaoObjeto(o) {
   if (o.tipo === 'conversa') { mapa.conversar(o.npc); return; }
   if (o.tipo === 'lugar') { if (E.unlocked(st, o.skill)) { sairDoMapa(); iniciarMissao(o.skill); } else toast('Este lugar ainda está trancado.'); }
@@ -208,7 +234,7 @@ function acaoObjeto(o) {
     mapa.carregar(o.para, null);
     const volta = mapa.mapa.objs.find(x => x.tipo === 'portal' && x.para === de);
     if (volta) mapa.carregar(o.para, {x: volta.porta[0] + .5, y: volta.porta[1] + .5});
-    st.pos = mapa.pos; salvar(); cabecalhoMundo(); musica.entrarNoMundo(o.para); toast('🌀 Bem-vindo a ' + WORLDS[o.para - 1].nome + '!');
+    st.pos = mapa.pos; salvar(); aparecer(); cabecalhoMundo(); musica.entrarNoMundo(o.para); toast('🌀 Bem-vindo a ' + WORLDS[o.para - 1].nome + '!');
   }
 }
 function painelPerto(o) {
@@ -303,7 +329,7 @@ function nomeGente(k) { return Object.keys(GUIA_IMG).find(n => GUIA_IMG[n] === k
 function criarMapaSeNecessario() {
   if (mapa) return;
   mapa = criarMapa($('mapa'), {
-    info: infoObjeto, visual, acao: acaoObjeto, perto: painelPerto,
+    info: infoObjeto, visual, visualDe, colegas: () => encontro.colegas, andou: encontro.posicao, pulou: () => encontro.gesto('pular'), acao: acaoObjeto, perto: painelPerto,
     chegou: o => painelPerto(o),
     mudouPosicao: pos => { st.pos = pos; salvar(); },
     fala: k => { const f = FALAS[k] || ['Olá!']; return f[Math.floor(Math.random() * f.length)]; },
@@ -348,13 +374,13 @@ function telaMapa() {
   const w = pos ? pos.w : mundoAtual;
   mapa.carregar(w, pos);
   mundoAtual = w;
-  cabecalhoMundo(); mapa.iniciar();
+  cabecalhoMundo(); mapa.iniciar(); aparecer();
   const somLigado = !(st.settings && st.settings.sound === false);
   musica.entrarNoMundo(w);
   if (musica.ligado !== somLigado) musica.ligar(somLigado); else if (somLigado) musica.tocar();
   botaoSom();
 }
-function sairDoMapa() { musica.pausar(); if (mapa) { mapa.parar(); st.pos = mapa.pos; salvar(); } document.body.classList.remove('modo-mapa'); }
+function sairDoMapa() { musica.pausar(); encontro.pausar(); if (mapa) { mapa.parar(); st.pos = mapa.pos; salvar(); } document.body.classList.remove('modo-mapa'); }
 $('btn-perfil').addEventListener('click', () => { sairDoMapa(); telaPerfil(); });
 $('btn-ajuda').addEventListener('click', () => { sairDoMapa(); mostrar('tela-ajuda'); });
 $('btn-sair-ajuda').addEventListener('click', () => telaMapa());
@@ -635,7 +661,7 @@ function cartaoNuvem() {
     const l = el('label', null, rotulo), c = el('input'); l.htmlFor = c.id = id; c.maxLength = 20; c.autocomplete = 'off'; c.placeholder = exemplo; box.append(l, c); return c;
   };
   if (!i) {
-    box.append(el('p', 'nota', 'Hoje o seu progresso está só neste aparelho. Na nuvem, você continua de qualquer lugar com um código. Seu nome e seu progresso ficam guardados na internet e, se você entrar em uma turma, o professor consegue ver. Se você é criança, combine antes com um responsável.'));
+    box.append(el('p', 'nota', 'Hoje o seu progresso está só neste aparelho. Na nuvem, você continua de qualquer lugar com um código. Seu nome e seu progresso ficam guardados na internet e, se você entrar em uma turma, o professor consegue ver e os colegas encontram você no mapa. Se você é criança, combine antes com um responsável.'));
     const t = campo('Código da turma (opcional)', 'Ex.: T-7K3M9P', 'perfil-turma');
     box.append(botao('ouro', '☁️ Guardar na nuvem', async () => telaCodigo(await nuvem.criar(st, t.value.trim()), telaPerfil)));
     return;

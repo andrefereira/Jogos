@@ -199,6 +199,15 @@ body.modo-mapa #app { max-width: 980px; }
 .painel-perto .tx .falta { font-size: .8rem; color: rgba(255,255,255,.75); }
 .painel-perto .bts { display: flex; flex-direction: column; gap: 6px; }
 .painel-perto .dica-andar { color: rgba(255,255,255,.75); font-size: .9rem; }
+.colegas { display: flex; flex-direction: column; gap: 8px; background: rgba(96,165,250,.14); border: 1px solid rgba(96,165,250,.5); border-radius: 14px; padding: 8px 12px; }
+.colegas-linha { display: flex; align-items: center; gap: 10px; }
+.colegas-titulo { flex: none; font-size: .82rem; font-weight: 700; }
+.colegas-lista { display: flex; gap: 6px; overflow-x: auto; min-width: 0; }
+.colegas button { font: inherit; font-size: .85rem; color: #fff; background: rgba(255,255,255,.14); border: 1px solid var(--borda); border-radius: 50px; padding: 6px 12px; cursor: pointer; flex: none; }
+.colega { display: flex; align-items: baseline; gap: 6px; opacity: .75; }
+.colega.aqui { opacity: 1; border-color: var(--ouro) !important; }
+.colega small { font-size: .72rem; }
+.gestos { display: flex; gap: 6px; flex-wrap: wrap; }
 .dpad { display: grid; grid-template-columns: repeat(3, 54px); grid-template-rows: repeat(2, 46px); gap: 6px; justify-content: center; }
 .dpad button { font: inherit; font-size: 1.2rem; border-radius: 12px; border: 1px solid var(--borda); background: rgba(255,255,255,.14); color: #fff; touch-action: none; user-select: none; }
 .dpad button:active { background: rgba(255,215,0,.35); }

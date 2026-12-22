@@ -32,6 +32,7 @@ Precisa de Node.js.
 ```
 node proposia/tests/run.mjs      # testes completos
 node proposia/tests/nuvem.mjs    # progresso na nuvem
+node proposia/tests/encontro.mjs # colegas online
 node proposia/tests/smoke.mjs    # gera muitas questões de cada gerador
 node proposia/tests/amostra.mjs 1 8 22   # mostra exemplos das habilidades indicadas
 ```
@@ -63,6 +64,14 @@ Na frente de cada um dos 34 lugares fica um guia: o personagem da lição (cada 
 - `js/nuvem.js`: envia o progresso, junta o de dois aparelhos e guarda para depois quando falta internet.
 - `professor.html`, `professor.js`: painel do professor.
 - O servidor fica em `../proposia-servidor`; o README de lá explica como publicar.
+
+## Colegas online
+
+Alunos da mesma turma que jogam ao mesmo tempo se veem no mapa, com o nome embaixo do personagem, e se cumprimentam com gestos prontos. Não há conversa escrita, porque os jogadores podem ser crianças. Quem não está em uma turma, ou está sem internet, joga como antes.
+
+- `js/encontro.js`: conexão com a sala da turma (`../proposia-servidor/src/sala.js`). Envia a posição no máximo 4 vezes por segundo, e só quando há um colega no mesmo mundo.
+- `mapa.js`: desenha os colegas (`moverColegas`, `desenharAvatar`) e os gestos. Um gesto novo precisa entrar também em `GESTOS`, no servidor.
+- `app.js`: a barra "Colegas online" embaixo do mapa.
 
 ## Várias jornadas no mesmo aparelho
 

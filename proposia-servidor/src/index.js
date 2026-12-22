@@ -3,6 +3,7 @@ import {Erro} from './erro.js';
 import {prepararBanco} from './esquema.js';
 import {limpar, novoCodigoAluno, novoCodigoProfessor, novoCodigoTurma, resumir} from './codigos.js';
 import {conferirEstado, resumoDoEstado, TAMANHO_MAXIMO} from './estado.js';
+export {Sala} from './sala.js';
 
 const MAX_TURMAS = 50, MAX_ALUNOS = 200;
 
@@ -22,6 +23,8 @@ const ROTAS = [
   ['PUT', '/progresso', gravarProgresso],
   ['DELETE', '/progresso', apagarAluno],
   ['PUT', '/progresso/turma', trocarTurma],
+  ['POST', '/sala', pedirIngresso],
+  ['GET', '/sala/:turma', entrarNaSala],
   ['POST', '/professores', criarProfessor],
   ['GET', '/professor', lerProfessor],
   ['DELETE', '/professor', apagarProfessor],
@@ -105,6 +108,11 @@ async function turmaPeloCodigo(db, codigo) {
   if (n >= MAX_ALUNOS) throw new Erro(409, 'Esta turma já está cheia.', {campo: 'turma'});
   return t;
 }
+const salaDaTurma = (env, turma) => env.SALAS.get(env.SALAS.idFromName(turma));
+// Quem deixa a turma sai da sala na hora. O banco já mudou: se a sala falhar, o pedido não falha junto.
+async function tirarDaSala(env, turma, aluno) {
+  if (turma) try { await salaDaTurma(env, turma).tirar(aluno); } catch (e) { console.error(e); }
+}
 const turmaPublica = t => t && {codigo: t.codigo, nome: t.nome};
 
 // ---------- aluno ----------
@@ -141,6 +149,7 @@ async function gravarProgresso(ctx) {
 async function apagarAluno(ctx) {
   const a = await alunoDoPedido(ctx);
   await ctx.db.prepare('DELETE FROM alunos WHERE id = ?').bind(a.id).run();
+  await tirarDaSala(ctx.env, a.turma_id, a.id);
   return json({ok: true});
 }
 
@@ -148,8 +157,18 @@ async function trocarTurma(ctx) {
   const a = await alunoDoPedido(ctx), c = await corpo(ctx.req);
   const turma = c.turma ? await turmaPeloCodigo(ctx.db, c.turma) : null;
   await ctx.db.prepare('UPDATE alunos SET turma_id = ? WHERE id = ?').bind(turma?.id ?? null, a.id).run();
+  if (a.turma_id !== turma?.id) await tirarDaSala(ctx.env, a.turma_id, a.id);
   return json({turma: turmaPublica(turma)});
 }
+
+// Sala de encontro: os colegas da turma se veem no mapa (src/sala.js).
+async function pedirIngresso(ctx) {
+  const a = await alunoDoPedido(ctx);
+  if (!a.turma_codigo) throw new Erro(409, 'Entre em uma turma para encontrar os colegas.');
+  const ingresso = await salaDaTurma(ctx.env, a.turma_id).convidar(a.id, JSON.parse(a.resumo).nome);
+  return json({sala: a.turma_id, ingresso});
+}
+function entrarNaSala({req, env, p}) { return salaDaTurma(env, p.turma).fetch(req); }
 
 // ---------- professor ----------
 async function criarProfessor(ctx) {
@@ -171,11 +190,13 @@ async function lerProfessor(ctx) {
 // Apagar a conta do professor ou a turma nunca apaga o progresso dos alunos: eles só ficam sem turma.
 async function apagarProfessor(ctx) {
   const prof = await professorDoPedido(ctx), {db} = ctx;
+  const {results: turmas} = await db.prepare('SELECT id FROM turmas WHERE professor_id = ?').bind(prof.id).all();
   await db.batch([
     db.prepare('UPDATE alunos SET turma_id = NULL WHERE turma_id IN (SELECT id FROM turmas WHERE professor_id = ?)').bind(prof.id),
     db.prepare('DELETE FROM turmas WHERE professor_id = ?').bind(prof.id),
     db.prepare('DELETE FROM professores WHERE id = ?').bind(prof.id),
   ]);
+  await Promise.all(turmas.map(t => tirarDaSala(ctx.env, t.id)));
   return json({ok: true});
 }
 
@@ -202,6 +223,7 @@ async function apagarTurma(ctx) {
     db.prepare('UPDATE alunos SET turma_id = NULL WHERE turma_id = ?').bind(t.id),
     db.prepare('DELETE FROM turmas WHERE id = ?').bind(t.id),
   ]);
+  await tirarDaSala(ctx.env, t.id);
   return json({ok: true});
 }
 
@@ -210,6 +232,7 @@ async function renovarCodigo(ctx) {
   const t = await turmaDoProfessor(ctx), codigo = novoCodigoAluno();
   const r = await ctx.db.prepare('UPDATE alunos SET codigo_hash = ? WHERE id = ? AND turma_id = ?').bind(await resumir(codigo), ctx.p.aluno, t.id).run();
   if (r.meta.changes === 0) throw new Erro(404, 'Aluno não encontrado nesta turma.');
+  await tirarDaSala(ctx.env, t.id, ctx.p.aluno);
   return json({codigo});
 }
 
@@ -217,5 +240,6 @@ async function tirarAluno(ctx) {
   const t = await turmaDoProfessor(ctx);
   const r = await ctx.db.prepare('UPDATE alunos SET turma_id = NULL WHERE id = ? AND turma_id = ?').bind(ctx.p.aluno, t.id).run();
   if (r.meta.changes === 0) throw new Erro(404, 'Aluno não encontrado nesta turma.');
+  await tirarDaSala(ctx.env, t.id, ctx.p.aluno);
   return json({ok: true});
 }

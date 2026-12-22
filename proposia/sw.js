@@ -1,6 +1,6 @@
 // Service worker do Proposia: guarda o jogo no aparelho para funcionar sem internet.
 // A lista e a versão abaixo são geradas por ferramentas/gerar_sw.py (não editar à mão).
-const VERSAO = '492b3999a6';
+const VERSAO = '44318bb3a8';
 const ARQUIVOS = [
   "./",
   "app.js",
@@ -66,6 +66,7 @@ const ARQUIVOS = [
   "img/app/icone-mascara-512.png",
   "js/bank.js",
   "js/content.js",
+  "js/encontro.js",
   "js/engine.js",
   "js/escola.js",
   "js/explicacoes.js",

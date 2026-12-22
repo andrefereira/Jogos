@@ -41,7 +41,7 @@
       <div id="nuvem-turma" class="campo" hidden>
         <label for="codigo-turma">Código da turma (se o professor passou um)</label>
         <input id="codigo-turma" maxlength="12" autocomplete="off" autocapitalize="characters" placeholder="Ex.: T-7K3M9P">
-        <p class="nota">Com o código, seu nome e seu progresso ficam guardados na internet e o professor consegue ver. Use só o primeiro nome ou um apelido e, se você é criança, combine antes com um responsável.</p>
+        <p class="nota">Com o código, seu nome e seu progresso ficam guardados na internet e o professor consegue ver. Os colegas da turma veem seu nome e seu personagem no mapa quando vocês jogam ao mesmo tempo. Use só o primeiro nome ou um apelido e, se você é criança, combine antes com um responsável.</p>
       </div>
       <button id="btn-comecar" class="btn ouro">▶ Começar</button>
     </div>
@@ -73,6 +73,14 @@
     <div class="mundo-titulo"><b id="mundo-nome"></b><small id="mundo-sub"></small></div>
     <div class="tocando" id="tocando" hidden><span>♪</span><span id="tocando-nome"></span><button id="btn-proxima-musica" aria-label="Próxima música" title="Próxima música">⏭</button></div>
     <div class="moldura-mapa"><canvas id="mapa" aria-label="Mapa do mundo. Use as setas ou toque para andar."></canvas></div>
+    <div id="colegas" class="colegas" hidden>
+      <div class="colegas-linha"><span class="colegas-titulo">👥 Colegas online</span><div id="colegas-lista" class="colegas-lista"></div></div>
+      <div id="gestos" class="gestos">
+        <button data-g="acenar">👋 Acenar</button>
+        <button data-g="legal">👍 Legal</button>
+        <button data-g="festa">🎉 Festejar</button>
+      </div>
+    </div>
     <div id="painel-perto" class="cartao painel-perto"></div>
     <div class="dpad" id="dpad">
       <button data-k="ArrowUp" aria-label="Cima">▲</button>
@@ -195,6 +203,7 @@
       <p>🌀 <b>Portais:</b> levam para o próximo mundo quando o seu domínio médio do mundo chega a 60%.</p>
       <p>🛍️ <b>Loja:</b> use suas Verdades para comprar chapéus, companheiros e molduras.</p>
       <p>💬 <b>Conversar:</b> toque nas pessoas e nas criaturas de pergaminho.</p>
+      <p>👥 <b>Colegas online:</b> quem é da sua turma e está jogando agora aparece no mapa. Toque no nome para ir até lá e use os gestos para cumprimentar.</p>
       <p>🔊 <b>Música:</b> o botão no alto liga e desliga a música clássica do mapa.</p>
     </div>
     <div class="cartao ajuda creditos">
