@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Painel do professor — Proposia</title>
+<link rel="stylesheet" href="style.css">
+<meta name="theme-color" content="#00643c">
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="img/app/favicon.png">
+</head>
+<body class="professor">
+<div id="app">
+  <section id="tela-entrar" class="tela ativa">
+    <div class="selo">Proposia</div>
+    <h1 class="titulo">Painel do <span>professor</span></h1>
+    <p class="sub">Crie turmas, passe o código para os alunos e acompanhe o progresso de cada um.</p>
+    <div class="cartao" id="desligado" hidden><p>O painel ainda não está ligado.</p></div>
+    <div id="formularios" class="campo">
+      <form class="cartao" id="form-entrar">
+        <label for="codigo">Seu código de professor</label>
+        <input id="codigo" maxlength="30" autocomplete="off" autocapitalize="characters" placeholder="PROF-....-....-....-....">
+        <button class="btn ouro">🔑 Entrar</button>
+      </form>
+      <form class="cartao" id="form-criar">
+        <label for="nome">É a primeira vez? Escreva o seu nome</label>
+        <input id="nome" maxlength="60" autocomplete="off" placeholder="Ex.: Profa. Marta">
+        <button class="btn claro">Criar minha conta</button>
+      </form>
+    </div>
+    <a class="link-volta" href="./">← Voltar ao jogo</a>
+  </section>
+
+  <section id="tela-guardar" class="tela">
+    <h1 class="titulo">Guarde o seu <span>código</span></h1>
+    <div class="cartao centro">
+      <div class="codigo" id="codigo-novo"></div>
+      <button class="btn claro pequeno" id="btn-copiar">Copiar</button>
+      <p>Ele é a única forma de entrar no painel em outro aparelho e não pode ser recuperado. Guarde em um lugar seguro e não passe para os alunos.</p>
+      <button class="btn ouro" id="btn-guardei">Já guardei ▶</button>
+    </div>
+  </section>
+
+  <section id="tela-turmas" class="tela">
+    <h1 class="titulo">Olá, <span id="prof-nome"></span></h1>
+    <div class="cartao">
+      <b>Suas turmas</b>
+      <div id="turmas" class="campo"></div>
+    </div>
+    <form class="cartao" id="form-turma">
+      <label for="turma-nome">Nova turma</label>
+      <input id="turma-nome" maxlength="40" autocomplete="off" placeholder="Ex.: 6º ano A">
+      <button class="btn ouro">Criar turma</button>
+    </form>
+    <div class="linha">
+      <button class="btn claro pequeno" id="btn-ver-codigo">Ver meu código</button>
+      <button class="btn claro pequeno" id="btn-sair">Sair deste aparelho</button>
+      <button class="btn claro pequeno" id="btn-apagar-conta">Apagar minha conta</button>
+    </div>
+  </section>
+
+  <section id="tela-turma" class="tela">
+    <header class="barra-missao">
+      <button class="btn-x" id="btn-voltar" aria-label="Voltar">←</button>
+      <h2 class="loja-titulo" id="turma-titulo"></h2>
+      <button class="btn-x" id="btn-atualizar" aria-label="Atualizar" title="Atualizar">↻</button>
+    </header>
+    <div class="cartao centro">
+      <p>Código para os alunos entrarem na turma:</p>
+      <div class="codigo" id="turma-codigo"></div>
+      <p class="nota">O aluno digita este código na tela inicial do jogo ou em “Meu progresso”.</p>
+    </div>
+    <div class="cartao" id="resumo-turma"></div>
+    <div class="cartao">
+      <b id="alunos-titulo"></b>
+      <div id="alunos" class="campo"></div>
+    </div>
+    <button class="btn claro pequeno" id="btn-apagar-turma">Apagar turma</button>
+  </section>
+  <div id="toast" class="toast" hidden></div>
+</div>
+<script type="module" src="professor.js"></script>
+</body>
+</html>

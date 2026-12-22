@@ -1,0 +1,15 @@
+{
+  "name": "proposia-servidor",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Servidor do Proposia: guarda o progresso dos alunos na nuvem",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "node --test testes/*.test.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4.176.2"
+  }
+}
