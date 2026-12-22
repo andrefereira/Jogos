@@ -1,13 +1,14 @@
 // Testa o servidor de verdade (no mesmo motor que a Cloudflare usa), com um banco vazio só para o teste.
 import {test, before, after} from 'node:test';
 import assert from 'node:assert/strict';
+import {fileURLToPath} from 'node:url';
 import {unstable_startWorker} from 'wrangler';
 import {newState} from '../../proposia/js/engine.js';
 
 let worker;
 before(async () => {
   worker = await unstable_startWorker({
-    config: new URL('../wrangler.jsonc', import.meta.url).pathname,
+    config: fileURLToPath(new URL('../wrangler.jsonc', import.meta.url)),
     dev: {persist: false, server: {port: 0}, inspector: false, logLevel: 'error'},
   });
 });
