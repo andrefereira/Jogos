@@ -23,7 +23,12 @@
     <div class="selo">No Mundo da Lógica</div>
     <h1 class="titulo">Bem-vindo a <span>Proposia</span></h1>
     <p class="sub">Atravesse 4 mundos, resolva missões, ganhe <b>Verdades</b> e domine as 34 habilidades da lógica.</p>
+    <div id="jornadas-box" class="cartao" hidden>
+      <b id="jornadas-titulo"></b>
+      <div id="jornadas"></div>
+    </div>
     <div class="cartao">
+      <b id="novo-titulo" hidden>Começar uma jornada nova</b>
       <label for="nome">Como você se chama?</label>
       <input id="nome" maxlength="24" autocomplete="off" placeholder="Seu nome">
       <label>Escolha seu personagem</label>
@@ -40,21 +45,10 @@
       </div>
       <button id="btn-comecar" class="btn ouro">▶ Começar</button>
     </div>
-    <div id="continuar-box" class="cartao" hidden>
-      <p>Você já tem uma jornada salva como <b id="nome-salvo"></b>.</p>
-      <button id="btn-continuar" class="btn ouro">▶ Continuar</button>
-    </div>
     <div id="codigo-box" class="cartao" hidden>
       <label for="codigo-aluno">Já joga em outro aparelho? Digite o seu código</label>
       <input id="codigo-aluno" maxlength="20" autocomplete="off" autocapitalize="characters" placeholder="Ex.: 7K3M-92QX-HB4T">
       <button id="btn-codigo" class="btn claro">🔑 Entrar com o código</button>
-      <div id="codigo-confirma" hidden>
-        <p><b>Atenção:</b> este aparelho tem a jornada de <b id="codigo-confirma-nome"></b>, que não está na nuvem. Se continuar, ela será apagada.</p>
-        <div class="linha">
-          <button class="btn claro" id="btn-codigo-nao">Não</button>
-          <button class="btn vermelho" id="btn-codigo-sim">Continuar mesmo assim</button>
-        </div>
-      </div>
     </div>
     <div id="instalar-box" class="cartao instalar" hidden>
       <p><b>📲 Instale o Proposia</b> no celular, tablet ou computador. Ele abre como um aplicativo e funciona mesmo sem internet.</p>
@@ -229,13 +223,16 @@
       <span></span>
     </header>
     <div class="cartao" id="perfil-resumo"></div>
+    <div class="cartao">
+      <p>Outra pessoa vai jogar neste aparelho? A sua jornada fica guardada na tela inicial.</p>
+      <button class="btn claro" id="btn-trocar">👥 Trocar de jornada</button>
+    </div>
     <div class="cartao" id="perfil-nuvem" hidden></div>
     <div id="perfil-mundos"></div>
     <div class="cartao aviso">
-      <p>Quer começar do zero ou passar o jogo para outro aluno?</p>
       <button class="btn vermelho" id="btn-apagar">Apagar meu progresso</button>
       <div id="apagar-confirma" hidden>
-        <p><b>Tem certeza?</b> Todo o progresso deste aparelho será apagado. <span id="apagar-nuvem"></span></p>
+        <p><b>Tem certeza?</b> A sua jornada será apagada deste aparelho. As outras continuam. <span id="apagar-nuvem"></span></p>
         <div class="linha">
           <button class="btn claro" id="btn-apagar-nao">Não</button>
           <button class="btn vermelho" id="btn-apagar-sim">Sim, apagar</button>

@@ -1,7 +1,7 @@
 // Progresso na nuvem. O jogo continua gravando no aparelho; aqui as mudanças são enviadas quando há internet.
 import {SERVIDOR} from './nuvem_config.js';
+import {chaveNuvem} from './jornadas.js';
 
-const CHAVE = 'proposia_nuvem_v1';
 const ESPERA = 15000; // junta as mudanças e envia no máximo uma vez neste intervalo
 const copia = o => JSON.parse(JSON.stringify(o));
 const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -39,11 +39,14 @@ export function juntar(base, local, nuvem) {
   return copia(r);
 }
 
-// ler(): estado atual do jogo ou null · trocar(estado): põe outro estado no jogo · mudou(): atualiza a tela
-export function criarNuvem({ler, trocar, mudou = () => {}, servidor = SERVIDOR, armazem = localStorage, espera = ESPERA}) {
-  let c = null, andando = null, relogio = null, semConexao = false;
-  try { c = JSON.parse(armazem.getItem(CHAVE)); } catch (e) {}
-  const guardar = () => { try { c ? armazem.setItem(CHAVE, JSON.stringify(c)) : armazem.removeItem(CHAVE); } catch (e) {} };
+// Cuida de uma jornada por vez, escolhida com usar(). ler(): estado aberto no jogo ou null · trocar(estado): põe outro estado no jogo · mudou(): atualiza a tela
+export function criarNuvem({ler, trocar, mudou = () => {}, servidor = SERVIDOR, armazem, espera = ESPERA}) {
+  let id = null, c = null, andando = null, relogio = null, semConexao = false;
+  const guardar = () => { try { c ? armazem.setItem(chaveNuvem(id), JSON.stringify(c)) : armazem.removeItem(chaveNuvem(id)); } catch (e) {} };
+  function usar(novo) {
+    clearTimeout(relogio); relogio = null; id = novo; c = null; semConexao = false;
+    try { c = JSON.parse(armazem.getItem(chaveNuvem(id))); } catch (e) {}
+  }
   const pedir = (metodo, caminho, op) => chamar(metodo, caminho, {servidor, codigo: c && c.codigo, ...op});
   const sujo = () => { const st = ler(); return !!(c && st && (c.pendente || !igual(semPosicao(st), semPosicao(c.base)))); };
 
@@ -81,19 +84,20 @@ export function criarNuvem({ler, trocar, mudou = () => {}, servidor = SERVIDOR, 
   function sincronizar(op = {}) {
     if (!c || c.invalido) return Promise.resolve();
     clearTimeout(relogio); relogio = null;
-    if (andando) return andando;
-    const conta = c;
-    andando = passos(conta, op).then(() => { semConexao = false; }, e => {
+    if (andando && andando.conta === c) return andando.fim;
+    const conta = c, esta = {conta};
+    andando = esta; esta.fim = passos(conta, op).then(() => { semConexao = false; }, e => {
       if (c !== conta) return;
       if (e.status === 401) { c.invalido = true; guardar(); }
       semConexao = e.status === 0;
       if (e.status !== 0 && e.status !== 401) console.error(e);
-    }).finally(() => { andando = null; mudou(); });
-    return andando;
+    }).finally(() => { if (andando === esta) andando = null; mudou(); });
+    return esta.fim;
   }
 
   return {
     ativa: !!servidor,
+    usar,
     sincronizar,
     agendar() { if (c && !c.invalido && !relogio) relogio = setTimeout(sincronizar, espera); },
     info() {
@@ -103,16 +107,19 @@ export function criarNuvem({ler, trocar, mudou = () => {}, servidor = SERVIDOR, 
     // cria a conta com o progresso atual
     async criar(estado, turma) {
       const e = copia(estado), r = await pedir('POST', '/alunos', {codigo: null, corpo: {estado: e, turma: turma || null}});
+      usar(e.student.id);
       c = {codigo: r.codigo, versao: r.versao, turma: r.turma, base: e, pendente: null}; semConexao = false; guardar();
       return r.codigo;
     },
     buscar: codigo => pedir('GET', '/progresso', {codigo}),
-    // entra com um código já conferido por buscar(); se for o mesmo aluno deste aparelho (código renovado), junta os dois
-    entrar(codigo, r) {
-      const st = ler(), mesmo = c && st && st.student.id === r.estado.student.id;
-      const base = mesmo ? (c.pendente && c.pendente.envio === r.envio ? c.pendente.estado : c.base) : null;
-      c = {codigo: codigo.trim().toUpperCase(), versao: r.versao, turma: r.turma, base: base || r.estado, pendente: null}; semConexao = false;
-      if (mesmo) receber(r); else { trocar(copia(r.estado)); guardar(); }
+    // entra com um código já conferido por buscar(); local é a mesma jornada guardada neste aparelho, se houver
+    entrar(codigo, r, local) {
+      usar(r.estado.student.id);
+      const base = c && (c.pendente && c.pendente.envio === r.envio ? c.pendente.estado : c.base);
+      c = {codigo: codigo.trim().toUpperCase(), versao: r.versao, turma: r.turma, base: base || r.estado, pendente: null};
+      if (local && base) { trocar(local); receber(r); return; }
+      // sem saber a partir de onde os dois se separaram, fica o que avançou mais
+      trocar(copia(local && local.xp > r.estado.xp ? local : r.estado)); guardar();
     },
     async trocarTurma(turma) { const r = await pedir('PUT', '/progresso/turma', {corpo: {turma}}); c.turma = r.turma; guardar(); },
     async apagarConta() { await pedir('DELETE', '/progresso'); c = null; guardar(); },
